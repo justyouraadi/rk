@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Card, TextInput } from '@astryxdesign/core';
+import { PasswordInput } from '@/components/PasswordInput';
 import { useVendorAuth } from '@/context/VendorAuthContext';
 import { vendorApi } from '@/api/vendorApi';
 import { ArrowRight, Sun, Moon } from 'lucide-react';
@@ -109,7 +110,7 @@ export default function LoginPage() {
               <form onSubmit={handleLogin} className="space-y-4">
                 <TextInput label="Email Address" type="email" isRequired value={email} onChange={setEmail} placeholder="vendor@rkprinter.in" />
                 <div className="space-y-1">
-                  <TextInput label="Password" type="password" isRequired value={password} onChange={setPassword} placeholder="••••••••" />
+                  <PasswordInput label="Password" isRequired value={password} onChange={setPassword} placeholder="••••••••" />
                   <div className="text-right">
                     <button type="button" onClick={() => setMode('forgot')} className="text-[11px] font-semibold ax-muted hover:underline">
                       Forgot password?
@@ -132,7 +133,7 @@ export default function LoginPage() {
                   <TextInput label="Phone" type="tel" isRequired value={reg.phone} onChange={(v) => setReg({ ...reg, phone: v })} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <TextInput label="Password" type="password" isRequired value={reg.password} onChange={(v) => setReg({ ...reg, password: v })} />
+                  <PasswordInput label="Password" isRequired value={reg.password} onChange={(v) => setReg({ ...reg, password: v })} />
                   <TextInput label="GST Number" value={reg.gst_number} onChange={(v) => setReg({ ...reg, gst_number: v })} />
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -155,7 +156,7 @@ export default function LoginPage() {
             {mode === 'reset' && (
               <form onSubmit={handleReset} className="space-y-4">
                 <TextInput label="OTP Code" isRequired value={otp} onChange={setOtp} />
-                <TextInput label="New Password" type="password" isRequired value={newPassword} onChange={setNewPassword} />
+                <PasswordInput label="New Password" isRequired value={newPassword} onChange={setNewPassword} />
                 <Button type="submit" label="Reset Password" variant="primary" width="100%" isLoading={loading} />
               </form>
             )}

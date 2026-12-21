@@ -76,7 +76,7 @@ export default function Login() {
                         <Label htmlFor="password" className="text-sm font-semibold text-foreground">
                             Password
                         </Label>
-                        <Link to="/forgot-password" className="text-xs text-primary font-medium hover:underline">
+                        <Link to="/forgot-password" className="text-xs text-rk-red font-semibold hover:underline">
                             Forgot password?
                         </Link>
                     </div>
@@ -97,7 +97,7 @@ export default function Login() {
 
                 <Button
                     type="submit"
-                    className="w-full h-12 font-semibold text-base mt-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
+                    className="w-full h-12 font-semibold text-base mt-2 rounded-lg bg-rk-red hover:bg-rk-red/90 text-white shadow-sm shadow-rk-red/20"
                     disabled={loading}
                 >
                     {loading ? (

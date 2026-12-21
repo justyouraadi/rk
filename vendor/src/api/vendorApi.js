@@ -19,6 +19,16 @@ async function req(path, options = {}) {
   };
   const res = await fetch(`${API_BASE_URL}/vendor${path}`, { ...options, headers });
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('rk_vendor_token');
+      localStorage.removeItem('rk_vendor_actor');
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.replace('/login');
+      }
+    }
+    throw new Error(json.message || 'Session expired. Redirecting to login...');
+  }
   if (!res.ok || json.success === false) {
     throw new Error(json.message || 'Request failed');
   }

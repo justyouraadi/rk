@@ -88,12 +88,18 @@ export default function SupportPage() {
                     <p className="text-xs ax-muted">{c.description}</p>
                     {c.admin_reply && <div className="text-xs p-2.5 rounded-lg" style={{ background: 'var(--color-background-muted)' }}><strong>Support Reply:</strong> {c.admin_reply}</div>}
                     <div className="flex items-center gap-1 pt-1">
-                      <span className="text-[11px] ax-muted mr-1">Rate resolution:</span>
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button key={star} onClick={async () => { await vendorApi.submitComplaintFeedback(c.id, { rating: star, feedback: 'Rated via portal' }); load(); }}>
-                          <Star className={`w-4 h-4 ${(c.rating || 0) >= star ? 'fill-amber-400 text-amber-400' : 'ax-muted'}`} />
-                        </button>
-                      ))}
+                      {['RESOLVED', 'CLOSED'].includes(c.status) ? (
+                        <>
+                          <span className="text-[11px] ax-muted mr-1">Rate resolution:</span>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button key={star} onClick={async () => { await vendorApi.submitComplaintFeedback(c.id, { rating: star, feedback: 'Rated via portal' }); load(); }}>
+                              <Star className={`w-4 h-4 ${(c.rating || 0) >= star ? 'fill-amber-400 text-amber-400' : 'ax-muted'}`} />
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        <span className="text-[11px] ax-muted italic">Rating available after complaint is resolved</span>
+                      )}
                     </div>
                   </div>
                 ))}

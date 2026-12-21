@@ -1,6 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { adminVendorApi } from '@/api/adminVendorApi';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, Search } from 'lucide-react';
+
+const STATUS_BADGE = {
+  SUCCESS: 'bg-emerald-100 text-emerald-700',
+  PENDING: 'bg-amber-100 text-amber-700',
+  FAILED: 'bg-red-100 text-red-700',
+};
 
 export default function AdminVendorWallet() {
   const [txs, setTxs] = useState([]);
@@ -8,6 +14,8 @@ export default function AdminVendorWallet() {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('transactions');
+  const [search, setSearch] = useState('');
+  const [refFilter, setRefFilter] = useState('ALL');
   const [noteForm, setNoteForm] = useState({ vendor_id: '', type: 'CREDIT_NOTE', amount: '', gst_amount: 0, reason: '' });
   const [adjForm, setAdjForm] = useState({ vendor_id: '', type: 'CREDIT', amount: '', description: '' });
 
@@ -30,12 +38,27 @@ export default function AdminVendorWallet() {
   };
   useEffect(() => { load(); }, []);
 
+  const filteredTxs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return txs.filter((t) => {
+      if (refFilter !== 'ALL' && t.reference_type !== refFilter) return false;
+      if (!q) return true;
+      return (
+        String(t.tx_code || '').toLowerCase().includes(q) ||
+        String(t.razorpay_payment_id || '').toLowerCase().includes(q) ||
+        String(t.razorpay_order_id || '').toLowerCase().includes(q) ||
+        String(t.vendor?.business_name || '').toLowerCase().includes(q) ||
+        String(t.description || '').toLowerCase().includes(q)
+      );
+    });
+  }, [txs, search, refFilter]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-heading font-extrabold">Vendor Wallet & Notes</h1>
-          <p className="text-sm text-ink-soft">Razorpay transactions, ledger reconciliation, refunds, and credit/debit notes.</p>
+          <h1 className="text-2xl font-heading font-extrabold">Vendor Wallet & Payment Reconciliation</h1>
+          <p className="text-sm text-ink-soft">Razorpay payment IDs, timestamps, statuses, ledger reconciliation, refunds & credit/debit notes.</p>
         </div>
         <div className="flex gap-2">
           {['transactions', 'notes', 'adjust'].map((t) => (
@@ -49,31 +72,75 @@ export default function AdminVendorWallet() {
       {loading ? <Loader2 className="w-6 h-6 animate-spin text-rk-red mx-auto" /> : (
         <>
           {tab === 'transactions' && (
-            <div className="bg-white rounded-xl border border-black/8 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs uppercase text-ink-soft">
-                  <tr>
-                    <th className="p-3">TX Code</th>
-                    <th className="p-3">Vendor</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Amount</th>
-                    <th className="p-3">Balance After</th>
-                    <th className="p-3">Reference</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-black/5">
-                  {txs.map((t) => (
-                    <tr key={t.id}>
-                      <td className="p-3 font-mono text-xs">{t.tx_code}</td>
-                      <td className="p-3 text-xs">{t.vendor?.business_name}</td>
-                      <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${t.type === 'DEBIT' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>{t.type}</span></td>
-                      <td className="p-3 font-bold">₹{Number(t.amount).toLocaleString('en-IN')}</td>
-                      <td className="p-3 text-xs">₹{Number(t.balance_after).toLocaleString('en-IN')}</td>
-                      <td className="p-3 text-xs text-ink-soft">{t.description || t.reference_type}</td>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2 items-center">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+                  <input className="rk-input pl-9 py-2 text-sm" placeholder="Search TX code, Razorpay ID, vendor..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+                <select className="rk-input py-2 text-sm w-48" value={refFilter} onChange={(e) => setRefFilter(e.target.value)}>
+                  <option value="ALL">All Types</option>
+                  <option value="RAZORPAY_TOPUP">Razorpay Top-Up</option>
+                  <option value="ORDER_DEBIT">Order Debit</option>
+                  <option value="REFUND">Refund</option>
+                  <option value="CREDIT_NOTE">Credit Note</option>
+                  <option value="DEBIT_NOTE">Debit Note</option>
+                  <option value="ADMIN_ADJUST">Admin Adjust</option>
+                </select>
+              </div>
+
+              <div className="bg-white rounded-xl border border-black/8 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 text-left text-xs uppercase text-ink-soft">
+                    <tr>
+                      <th className="p-3">Date & TX Code</th>
+                      <th className="p-3">Vendor</th>
+                      <th className="p-3">Type</th>
+                      <th className="p-3">Amount</th>
+                      <th className="p-3">Balance After</th>
+                      <th className="p-3">Razorpay IDs</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Description</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-black/5">
+                    {filteredTxs.length === 0 ? (
+                      <tr><td colSpan={8} className="p-8 text-center text-ink-soft">No matching transactions.</td></tr>
+                    ) : filteredTxs.map((t) => (
+                      <tr key={t.id}>
+                        <td className="p-3 text-xs">
+                          <div className="font-mono font-semibold">{t.tx_code}</div>
+                          <div className="text-[11px] text-ink-soft">{t.createdAt ? new Date(t.createdAt).toLocaleString('en-IN') : '—'}</div>
+                        </td>
+                        <td className="p-3 text-xs font-medium">{t.vendor?.business_name || '—'}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${t.type === 'DEBIT' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                            {t.type}
+                          </span>
+                        </td>
+                        <td className="p-3 font-bold">₹{Number(t.amount).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-xs">₹{Number(t.balance_after).toLocaleString('en-IN')}</td>
+                        <td className="p-3 font-mono text-[11px] text-ink-soft">
+                          {t.razorpay_payment_id ? (
+                            <>
+                              <div>Pay: {t.razorpay_payment_id}</div>
+                              {t.razorpay_order_id && <div>Ord: {t.razorpay_order_id}</div>}
+                            </>
+                          ) : (
+                            <span className="text-ink-soft/60">—</span>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${STATUS_BADGE[t.status] || 'bg-slate-100'}`}>
+                            {t.status || 'SUCCESS'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-xs text-ink-soft">{t.description || t.reference_type}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -96,11 +163,18 @@ export default function AdminVendorWallet() {
               <div className="lg:col-span-2 bg-white rounded-xl border border-black/8 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-left text-xs uppercase text-ink-soft">
-                    <tr><th className="p-3">Note #</th><th className="p-3">Vendor</th><th className="p-3">Type</th><th className="p-3">Amount</th><th className="p-3">Reason</th></tr>
+                    <tr><th className="p-3">Note #</th><th className="p-3">Date</th><th className="p-3">Vendor</th><th className="p-3">Type</th><th className="p-3">Amount</th><th className="p-3">Reason</th></tr>
                   </thead>
                   <tbody className="divide-y divide-black/5">
-                    {notes.length === 0 ? <tr><td colSpan={5} className="p-6 text-center text-ink-soft">No notes issued.</td></tr> : notes.map((n) => (
-                      <tr key={n.id}><td className="p-3 font-mono text-xs">{n.note_number}</td><td className="p-3 text-xs">{n.vendor?.business_name}</td><td className="p-3 text-xs font-bold">{n.type}</td><td className="p-3 font-bold">₹{Number(n.amount) + Number(n.gst_amount)}</td><td className="p-3 text-xs">{n.reason}</td></tr>
+                    {notes.length === 0 ? <tr><td colSpan={6} className="p-6 text-center text-ink-soft">No notes issued.</td></tr> : notes.map((n) => (
+                      <tr key={n.id}>
+                        <td className="p-3 font-mono text-xs">{n.note_number}</td>
+                        <td className="p-3 text-xs text-ink-soft">{new Date(n.createdAt).toLocaleDateString('en-IN')}</td>
+                        <td className="p-3 text-xs">{n.vendor?.business_name}</td>
+                        <td className="p-3 text-xs font-bold">{n.type}</td>
+                        <td className="p-3 font-bold">₹{Number(n.amount) + Number(n.gst_amount)}</td>
+                        <td className="p-3 text-xs">{n.reason}</td>
+                      </tr>
                     ))}
                   </tbody>
                 </table>

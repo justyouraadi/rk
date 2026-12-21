@@ -35,7 +35,9 @@ export default function AdminDashboard() {
     const pendingQuotes = data.quotations.filter(q => ["DRAFT", "SENT", "VIEWED"].includes(q.status)).length;
     const productionOrders = data.orders.filter(o => ["PRINTING", "FINISHING", "QUALITY_CHECK", "DESIGN_IN_PROGRESS"].includes(o.status || o.order_status)).length;
     const pendingPayments = data.orders.reduce((s, o) => s + (Number(o.pending_amount) || Math.max(0, Number(o.total_amount || 0) - Number(o.paid_amount || 0))), 0);
-    const monthlyRevenue = data.payments.filter(p => p.status === "SUCCESS" && new Date(p.created_date || p.createdAt).getMonth() === new Date().getMonth() && new Date(p.created_date || p.createdAt).getFullYear() === new Date().getFullYear()).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const paidDate = (p) => new Date(p.paid_at || p.created_date || p.createdAt);
+    const thisMonthRevenue = data.payments.filter(p => p.status === "SUCCESS" && paidDate(p).getMonth() === new Date().getMonth() && paidDate(p).getFullYear() === new Date().getFullYear()).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const totalCollectedRevenue = data.payments.filter(p => p.status === "SUCCESS").reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
     const metrics = [
         { label: "Today's Leads", value: todayLeads, icon: Users, link: "/admin/leads" },
@@ -43,7 +45,7 @@ export default function AdminDashboard() {
         { label: "Pending Quotes", value: pendingQuotes, icon: ClipboardList, link: "/admin/quotations" },
         { label: "In Production", value: productionOrders, icon: Package, link: "/admin/orders" },
         { label: "Pending Payments", value: formatINR(pendingPayments), icon: Wallet, link: "/admin/payments" },
-        { label: "Monthly Revenue", value: formatINR(monthlyRevenue), icon: TrendingUp, link: "/admin/payments" },
+        { label: thisMonthRevenue > 0 ? "Monthly Revenue" : "Total Collected", value: formatINR(thisMonthRevenue > 0 ? thisMonthRevenue : totalCollectedRevenue), sub: thisMonthRevenue > 0 ? undefined : `This month: ${formatINR(0)}`, icon: TrendingUp, link: "/admin/payments" },
     ];
 
     const catMetrics = [
@@ -86,6 +88,7 @@ export default function AdminDashboard() {
                         </div>
                         <p className="mt-3 text-xs text-ink-soft">{m.label}</p>
                         <p className="mt-1 font-heading font-extrabold text-xl text-ink">{m.value}</p>
+                        {m.sub && <p className="text-[10px] text-ink-soft mt-0.5">{m.sub}</p>}
                     </Link>
                 ))}
             </div>

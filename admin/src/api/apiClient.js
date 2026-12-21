@@ -54,6 +54,22 @@ function getAuthHeader() {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export function handleAdminUnauthorized(url = '') {
+    if (typeof window === 'undefined') return;
+    if (String(url).includes('/login') || String(url).includes('/forgot-password') || String(url).includes('/reset-password')) {
+        return;
+    }
+    localStorage.removeItem('token');
+    localStorage.removeItem('rk_token');
+    localStorage.removeItem('rk_admin_token');
+    localStorage.removeItem('rk_admin_user');
+    localStorage.removeItem('rk_user');
+    const path = window.location.pathname;
+    if (!path.startsWith('/login') && !path.startsWith('/forgot-password') && !path.startsWith('/reset-password')) {
+        window.location.replace('/login');
+    }
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -63,6 +79,9 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
             signal: controller.signal,
         });
         clearTimeout(timer);
+        if (response.status === 401) {
+            handleAdminUnauthorized(url);
+        }
         return response;
     } catch (error) {
         clearTimeout(timer);

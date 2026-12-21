@@ -19,9 +19,28 @@ function genCode(prefix) {
   return `${prefix}-${ts}${rand}`;
 }
 
-export function computePrice({ rate, quantity, sides = "SINGLE", lamination = "None", paper_gsm = "" }) {
+export const TIER_DISCOUNTS = {
+  STANDARD: 0,
+  SILVER: 5,
+  GOLD: 12,
+  PLATINUM: 18,
+};
+
+function applyTierDiscount(price, discountPercent) {
+  const num = Number(price || 0);
+  const disc = Number(discountPercent || 0);
+  return Math.round(num * (1 - disc / 100) * 100) / 100;
+}
+
+export function computePrice({ rate, vendorTier = "STANDARD", quantity, sides = "SINGLE", lamination = "None", paper_gsm = "" }) {
   const qty = Math.max(1, Number(quantity) || 1);
-  let unitRate = Number(rate?.base_price ?? rate?.unit_rate ?? 10);
+  // Only apply automatic tier discount when the rate row is a shared base rate (not already vendor- or tier-specific)
+  const discountPercent =
+    rate && !rate.vendor_id && !rate.tier
+      ? (TIER_DISCOUNTS[String(vendorTier || "STANDARD").toUpperCase()] ?? 0)
+      : 0;
+
+  let baseUnitRate = Number(rate?.base_price ?? rate?.unit_rate ?? 10);
 
   // Quantity slab lookup
   if (Array.isArray(rate?.quantity_slabs) && rate.quantity_slabs.length > 0) {
@@ -29,9 +48,11 @@ export function computePrice({ rate, quantity, sides = "SINGLE", lamination = "N
       (s) => qty >= Number(s.minQty || 0) && (!s.maxQty || qty <= Number(s.maxQty))
     );
     if (slab && slab.rate != null) {
-      unitRate = Number(slab.rate);
+      baseUnitRate = Number(slab.rate);
     }
   }
+
+  let unitRate = applyTierDiscount(baseUnitRate, discountPercent);
 
   // Multipliers for side/lamination/gsm
   let addon = 0;
@@ -54,6 +75,9 @@ export function computePrice({ rate, quantity, sides = "SINGLE", lamination = "N
 
   return {
     quantity: qty,
+    vendor_tier: vendorTier,
+    tier_discount_percent: discountPercent,
+    base_unit_rate: baseUnitRate,
     unit_rate: finalUnitRate,
     subtotal,
     gst_percent: gstPercent,
@@ -390,7 +414,26 @@ class VendorService {
       where,
       orderBy: [{ category_name: "asc" }, { product_name: "asc" }],
     });
-    return rates;
+
+    const discountPercent = TIER_DISCOUNTS[String(vendorTier || "STANDARD").toUpperCase()] ?? 0;
+    return rates.map((r) => {
+      const applies = !r.vendor_id && !r.tier && discountPercent > 0;
+      const effective_price = applies ? applyTierDiscount(r.base_price, discountPercent) : r.base_price;
+      const effective_slabs = Array.isArray(r.quantity_slabs)
+        ? r.quantity_slabs.map((s) => ({
+            ...s,
+            base_rate: s.rate,
+            rate: applies ? applyTierDiscount(s.rate, discountPercent) : s.rate,
+          }))
+        : r.quantity_slabs;
+      return {
+        ...r,
+        applied_tier: vendorTier || "STANDARD",
+        tier_discount_percent: applies ? discountPercent : 0,
+        effective_price,
+        quantity_slabs: effective_slabs,
+      };
+    });
   }
 
   async calculatePrice(vendorId, vendorTier, payload) {
@@ -413,6 +456,7 @@ class VendorService {
     }
     return computePrice({
       rate: rate || { base_price: payload.unit_rate || 5, gst_percent: 18 },
+      vendorTier,
       quantity: payload.quantity || 100,
       sides: payload.sides || "SINGLE",
       lamination: payload.lamination || "None",
@@ -683,9 +727,16 @@ class VendorService {
   }
 
   async submitComplaintFeedback(vendorId, complaintId, { rating, feedback }) {
+    const complaint = await prisma.vendorComplaint.findFirst({
+      where: { id: complaintId, vendor_id: vendorId },
+    });
+    if (!complaint) throw new AppError("Complaint not found", StatusCodes.NOT_FOUND);
+    if (!["RESOLVED", "CLOSED"].includes(complaint.status)) {
+      throw new AppError("Feedback rating can only be submitted after the complaint is resolved or closed.", StatusCodes.BAD_REQUEST);
+    }
     return prisma.vendorComplaint.update({
       where: { id: complaintId, vendor_id: vendorId },
-      data: { rating: Number(rating), feedback },
+      data: { rating: Math.min(5, Math.max(1, Number(rating))), feedback },
     });
   }
 

@@ -249,6 +249,12 @@ export default function AddOrderPage() {
         <div className="ax-card space-y-4 lg:sticky lg:top-20">
           <h2 className="font-bold text-sm">Live Price Summary</h2>
           <div className="space-y-2 text-xs">
+            {pricing?.tier_discount_percent > 0 && (
+              <div className="flex justify-between items-center p-2 rounded-lg ax-badge-green font-semibold">
+                <span>{pricing.vendor_tier} Tier Discount</span>
+                <span>-{pricing.tier_discount_percent}% Applied</span>
+              </div>
+            )}
             <div className="flex justify-between"><span className="ax-muted">Unit Rate</span><strong>₹{pricing?.unit_rate ?? '—'}</strong></div>
             <div className="flex justify-between"><span className="ax-muted">Quantity</span><strong>{pricing?.quantity ?? form.quantity} pcs</strong></div>
             <div className="flex justify-between"><span className="ax-muted">Subtotal</span><strong>₹{pricing?.subtotal?.toLocaleString('en-IN') ?? '—'}</strong></div>

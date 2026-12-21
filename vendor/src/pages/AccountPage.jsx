@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { vendorApi } from '@/api/vendorApi';
 import { useVendorAuth } from '@/context/VendorAuthContext';
 import { Trash2, Plus } from 'lucide-react';
+import { PasswordInput, CompactPasswordField } from '@/components/PasswordInput';
 
 export default function AccountPage() {
   const { vendor, refreshProfile } = useVendorAuth();
@@ -62,8 +63,8 @@ export default function AccountPage() {
 
       {tab === 'password' && (
         <form onSubmit={async (e) => { e.preventDefault(); try { await vendorApi.changePassword(pwdForm); setPwdForm({ oldPassword: '', newPassword: '' }); setMsg('Password updated!'); } catch (err) { setError(err.message); } }} className="ax-card max-w-md space-y-4">
-          <div><label className="ax-label">Current Password</label><input className="ax-input" type="password" required value={pwdForm.oldPassword} onChange={(e) => setPwdForm({ ...pwdForm, oldPassword: e.target.value })} /></div>
-          <div><label className="ax-label">New Password</label><input className="ax-input" type="password" required value={pwdForm.newPassword} onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })} /></div>
+          <PasswordInput label="Current Password" isRequired value={pwdForm.oldPassword} onChange={(v) => setPwdForm({ ...pwdForm, oldPassword: v })} />
+          <PasswordInput label="New Password" isRequired value={pwdForm.newPassword} onChange={(v) => setPwdForm({ ...pwdForm, newPassword: v })} />
           <button className="ax-btn ax-btn-primary">Update Password</button>
         </form>
       )}
@@ -74,7 +75,7 @@ export default function AccountPage() {
             <input className="ax-input" placeholder="Name *" required value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} />
             <input className="ax-input" type="email" placeholder="Email *" required value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} />
             <input className="ax-input" placeholder="Phone" value={staffForm.phone} onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })} />
-            <input className="ax-input" type="password" placeholder="Password *" required value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
+            <CompactPasswordField placeholder="Password *" required value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
             <select className="ax-select" value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
               <option value="OPERATOR">Operator</option>
               <option value="MANAGER">Manager</option>

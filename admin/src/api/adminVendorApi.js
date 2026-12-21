@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './apiClient';
+import { API_BASE_URL, handleAdminUnauthorized } from './apiClient';
 
 function getHeaders() {
   const token =
@@ -11,11 +11,16 @@ function getHeaders() {
 }
 
 async function req(path, options = {}) {
-  const res = await fetch(`${API_BASE_URL}/admin/vendor-management${path}`, {
+  const url = `${API_BASE_URL}/admin/vendor-management${path}`;
+  const res = await fetch(url, {
     ...options,
     headers: { ...getHeaders(), ...(options.headers || {}) },
   });
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    handleAdminUnauthorized(url);
+    throw new Error(json.message || 'Session expired. Redirecting to login...');
+  }
   if (!res.ok || json.success === false) {
     throw new Error(json.message || 'Request failed');
   }

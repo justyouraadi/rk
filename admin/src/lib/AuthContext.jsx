@@ -39,11 +39,13 @@ export const AuthProvider = ({ children }) => {
             } else {
                 setUser(null);
                 setIsAuthenticated(false);
+                api.auth.logout();
             }
         } catch (error) {
             console.error('User auth check failed:', error);
             setUser(null);
             setIsAuthenticated(false);
+            api.auth.logout();
             setAuthError({
                 type: 'auth_required',
                 message: error.message || 'Authentication required',

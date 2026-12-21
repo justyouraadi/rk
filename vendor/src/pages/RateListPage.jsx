@@ -30,6 +30,9 @@ export default function RateListPage() {
       MOQ: r.moq,
       TurnaroundDays: r.turnaround_days,
       BaseRate: r.base_price,
+      Tier: r.applied_tier || 'STANDARD',
+      TierDiscountPercent: r.tier_discount_percent || 0,
+      YourRate: r.effective_price ?? r.base_price,
       GST: r.gst_percent,
       Slabs: Array.isArray(r.quantity_slabs) ? r.quantity_slabs.map((s) => `${s.minQty}-${s.maxQty}: ₹${s.rate}`).join(' | ') : '',
     })));
@@ -67,7 +70,18 @@ export default function RateListPage() {
                   <td><div className="font-bold text-xs">{r.product_name}</div><div className="text-[11px] ax-muted">{r.category_name}</div></td>
                   <td className="text-xs ax-muted">{r.size} · {r.gsm} · {r.lamination} · {r.sides}</td>
                   <td className="text-xs">{r.moq} pcs · {r.turnaround_days}d</td>
-                  <td className="font-bold">₹{r.base_price} <span className="text-[10px] font-normal ax-muted">+{r.gst_percent}% GST</span></td>
+                  <td className="font-bold">
+                    {r.tier_discount_percent > 0 ? (
+                      <div>
+                        <span>₹{r.effective_price}</span>
+                        <span className="ml-1.5 text-[11px] font-normal line-through ax-muted">₹{r.base_price}</span>
+                        <span className="ml-1.5 ax-badge ax-badge-green text-[10px]">-{r.tier_discount_percent}% {r.applied_tier}</span>
+                      </div>
+                    ) : (
+                      <span>₹{r.base_price}</span>
+                    )}
+                    <div className="text-[10px] font-normal ax-muted">+{r.gst_percent}% GST</div>
+                  </td>
                   <td className="text-[11px] space-x-1.5">
                     {Array.isArray(r.quantity_slabs) && r.quantity_slabs.map((s, i) => (
                       <span key={i} className="ax-badge">{s.minQty}+: ₹{s.rate}</span>
