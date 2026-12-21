@@ -15,8 +15,14 @@ app.use(express.urlencoded({ extended: true }));
 // Serve uploaded assets statically
 app.use("/uploads/files", express.static(path.join(__dirname, "public/uploads")));
 
-app.use("/api", apiRoutes);
+app.get("/", (req, res) => {
+    res.json({ success: true, message: "RK Printers API is running" });
+});
 
-app.listen(ServerConfig.Base.PORT, () => {
-    console.log(`Server running on http://localhost:${ServerConfig.Base.PORT}`)
-})
+app.use("/api", apiRoutes);
+app.use("/", apiRoutes);
+
+const PORT = Number(ServerConfig.Base.PORT) || 3000;
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
+});

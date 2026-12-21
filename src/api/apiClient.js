@@ -1,6 +1,6 @@
 import { INDUSTRIES, SERVICES, PRODUCTS, REVIEWS, OFFERS, PORTFOLIO_ITEMS } from '@/data/siteData';
 
-const DEFAULT_REMOTE_API = 'https://backend-b942.onvoroa.com/api/v1';
+const DEFAULT_REMOTE_API = 'https://rkprinter.in/api/v1';
 
 // API Base URL connecting to our Express/Prisma backend
 export const API_BASE_URL =

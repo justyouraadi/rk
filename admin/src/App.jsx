@@ -35,6 +35,13 @@ import AdminReviews from '@/pages/admin/AdminReviews';
 import AdminOffers from '@/pages/admin/AdminOffers';
 import AdminBlog from '@/pages/admin/AdminBlog';
 import AdminSettings from '@/pages/admin/AdminSettings';
+import AdminVendors from '@/pages/admin/AdminVendors';
+import AdminVendorRates from '@/pages/admin/AdminVendorRates';
+import AdminVendorOrders from '@/pages/admin/AdminVendorOrders';
+import AdminVendorWallet from '@/pages/admin/AdminVendorWallet';
+import AdminVendorComplaints from '@/pages/admin/AdminVendorComplaints';
+import AdminVendorReports from '@/pages/admin/AdminVendorReports';
+import AdminVendorContent from '@/pages/admin/AdminVendorContent';
 
 export default function App() {
     return (
@@ -72,6 +79,13 @@ export default function App() {
                             <Route path="offers" element={<AdminOffers />} />
                             <Route path="blog" element={<AdminBlog />} />
                             <Route path="settings" element={<AdminSettings />} />
+                            <Route path="vendors" element={<AdminVendors />} />
+                            <Route path="vendor-rates" element={<AdminVendorRates />} />
+                            <Route path="vendor-orders" element={<AdminVendorOrders />} />
+                            <Route path="vendor-wallet" element={<AdminVendorWallet />} />
+                            <Route path="vendor-complaints" element={<AdminVendorComplaints />} />
+                            <Route path="vendor-reports" element={<AdminVendorReports />} />
+                            <Route path="vendor-content" element={<AdminVendorContent />} />
                         </Route>
 
                         {/* Direct root redirect to /admin */}

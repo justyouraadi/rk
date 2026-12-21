@@ -10,6 +10,8 @@
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "dev:admin": "npm run dev --prefix admin",
     "build:admin": "npm run build --prefix admin",
+    "dev:vendor": "npm run dev --prefix vendor",
+    "build:vendor": "npm run build --prefix vendor",
     "dev:backend": "npm run dev --prefix backend"
   },
   "dependencies": {

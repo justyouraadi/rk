@@ -1,0 +1,105 @@
+import React, { useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { vendorApi } from '@/api/vendorApi';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { Download, Loader2 } from 'lucide-react';
+
+export default function ReportsPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState('sales');
+
+  useEffect(() => {
+    vendorApi.getReports().then(setData).finally(() => setLoading(false));
+  }, []);
+
+  const exportExcel = () => {
+    if (!data) return;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.monthly_sales || []), 'Monthly Sales');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.ledger || []), 'Ledger');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.notes || []), 'Notes');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.invoices || []), 'Invoices');
+    XLSX.writeFile(wb, 'rk-vendor-reports.xlsx');
+  };
+
+  if (loading) return <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin ax-muted" /></div>;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Reports & Ledger</h1>
+          <p className="text-sm ax-muted">Monthly sales performance, account ledger, credit/debit notes & invoices.</p>
+        </div>
+        <button onClick={exportExcel} className="ax-btn ax-btn-primary"><Download className="w-4 h-4" /> Export Excel</button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[['sales', 'Monthly Sales'], ['ledger', 'Account Ledger'], ['notes', 'Credit / Debit Notes'], ['invoices', 'Invoices']].map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={`ax-btn text-xs py-1.5 ${tab === k ? 'ax-btn-primary' : 'ax-btn-secondary'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'sales' && (
+        <div className="ax-card space-y-4">
+          <h2 className="font-bold text-sm">Monthly Sales Performance</h2>
+          <div className="h-72">
+            {(data?.monthly_sales?.length || 0) === 0 ? (
+              <div className="h-full flex items-center justify-center text-sm ax-muted">No sales data yet.</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.monthly_sales}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis dataKey="month" fontSize={12} />
+                  <YAxis fontSize={12} />
+                  <Tooltip />
+                  <Bar dataKey="sales" fill="var(--color-accent)" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'ledger' && (
+        <div className="ax-surface overflow-x-auto">
+          <table className="ax-table">
+            <thead><tr><th>TX Code</th><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th></tr></thead>
+            <tbody>
+              {(data?.ledger || []).map((t) => (
+                <tr key={t.id}><td className="font-mono text-xs">{t.tx_code}</td><td className="text-xs">{new Date(t.createdAt).toLocaleDateString()}</td><td><span className={`ax-badge ${t.type === 'DEBIT' ? 'ax-badge-red' : 'ax-badge-green'}`}>{t.type}</span></td><td className="font-semibold">₹{t.amount}</td><td>₹{t.balance_after}</td><td className="text-xs ax-muted">{t.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'notes' && (
+        <div className="ax-surface overflow-x-auto">
+          <table className="ax-table">
+            <thead><tr><th>Note #</th><th>Type</th><th>Amount</th><th>GST</th><th>Reason</th></tr></thead>
+            <tbody>
+              {(!data?.notes || data.notes.length === 0) ? <tr><td colSpan={5} className="text-center py-8 ax-muted">No credit/debit notes issued.</td></tr> : data.notes.map((n) => (
+                <tr key={n.id}><td className="font-mono text-xs">{n.note_number}</td><td><span className="ax-badge">{n.type}</span></td><td>₹{n.amount}</td><td>₹{n.gst_amount}</td><td className="text-xs">{n.reason}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'invoices' && (
+        <div className="ax-surface overflow-x-auto">
+          <table className="ax-table">
+            <thead><tr><th>Invoice #</th><th>Jobsheet</th><th>Party</th><th>Subtotal</th><th>GST</th><th>Total</th></tr></thead>
+            <tbody>
+              {(!data?.invoices || data.invoices.length === 0) ? <tr><td colSpan={6} className="text-center py-8 ax-muted">No invoices yet.</td></tr> : data.invoices.map((inv, i) => (
+                <tr key={i}><td className="font-mono text-xs font-semibold">{inv.invoice_number}</td><td className="font-mono text-xs">{inv.jobsheet_no}</td><td className="text-xs">{inv.party_name}</td><td>₹{inv.subtotal}</td><td>₹{inv.gst_amount}</td><td className="font-bold">₹{inv.total_amount}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

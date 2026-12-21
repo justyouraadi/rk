@@ -17,6 +17,8 @@ import notificationRoutes from "./notification.routes.js";
 import importJobRoutes from "./import-job.routes.js";
 import offerRoutes from "./offer.routes.js";
 import portfolioRoutes from "./portfolio.routes.js";
+import vendorRoutes from "./vendor.routes.js";
+import adminVendorRoutes from "./admin-vendor.routes.js";
 import genericEntityRoutes, { createCrudRouter } from "./entity.routes.js";
 
 const router = express.Router();
@@ -24,7 +26,9 @@ const router = express.Router();
 // Authentication & Profile
 router.use("/users", userRoutes);
 router.use("/admins", adminRoutes);
+router.use("/admin/vendor-management", adminVendorRoutes);
 router.use("/admin", adminRoutes);
+router.use("/vendor", vendorRoutes);
 
 // File & Media Uploads via Cloudinary
 router.use("/uploads", uploadRoutes);

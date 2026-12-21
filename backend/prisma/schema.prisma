@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
 // ==========================================
@@ -564,4 +564,435 @@ model InventoryItem {
   updatedAt     DateTime @updatedAt
 
   @@map("inventory_items")
+}
+
+// ==========================================
+// VENDOR PANEL & VENDOR MANAGEMENT ENUMS
+// ==========================================
+
+enum VendorStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum VendorTier {
+  SILVER
+  GOLD
+  PLATINUM
+  STANDARD
+}
+
+enum VendorStaffRole {
+  MANAGER
+  OPERATOR
+  ACCOUNTANT
+}
+
+enum VendorOrderStage {
+  PLACED
+  FILE_CHECK
+  DESIGN_APPROVAL
+  PRINTING
+  LAMINATION
+  CUTTING
+  PACKING
+  READY
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+  REPRINT
+}
+
+enum WalletTxType {
+  CREDIT
+  DEBIT
+  REFUND
+  ADJUSTMENT
+}
+
+enum WalletTxStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum NoteType {
+  CREDIT_NOTE
+  DEBIT_NOTE
+}
+
+enum ComplaintType {
+  REPRINT
+  QUALITY
+  DELAY
+  BILLING
+  OTHER
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  REJECTED
+}
+
+enum FranchiseStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+// ==========================================
+// VENDOR PANEL & VENDOR MANAGEMENT MODELS
+// ==========================================
+
+model Vendor {
+  id                      String       @id @default(cuid())
+  vendor_code             String       @unique
+  business_name           String
+  owner_name              String
+  email                   String       @unique
+  phone                   String       @unique
+  password                String
+  gst_number              String?
+  address                 String?      @db.Text
+  city                    String?
+  state                   String?
+  pincode                 String?
+  status                  VendorStatus @default(PENDING)
+  tier                    VendorTier   @default(SILVER)
+  wallet_balance          Float        @default(0)
+  low_balance_threshold   Float        @default(1000)
+  profile_image           String?      @db.Text
+  sms_credits             Int          @default(100)
+  shop_licence_expires_at DateTime?
+  invoice_prefix          String       @default("VINV")
+  invoice_footer          String?      @db.Text
+  invoice_business_name   String?
+  invoice_gst             String?
+  invoice_address         String?      @db.Text
+  total_orders_count      Int          @default(0)
+  total_spent             Float        @default(0)
+  rejection_reason        String?      @db.Text
+  reset_otp               String?
+  reset_otp_expiry        DateTime?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  staff                 VendorStaff[]
+  orders                VendorOrder[]
+  wallet_transactions   WalletTransaction[]
+  notes                 VendorNote[]
+  complaints            VendorComplaint[]
+  franchise_apps        VendorFranchiseApplication[]
+  shop_categories       VendorShopCategory[]
+  shop_products         VendorShopProduct[]
+  shop_orders           VendorShopOrder[]
+
+  @@map("vendors")
+}
+
+model VendorStaff {
+  id          String          @id @default(cuid())
+  vendor_id   String
+  vendor      Vendor          @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  name        String
+  email       String          @unique
+  phone       String?
+  password    String
+  role        VendorStaffRole @default(OPERATOR)
+  permissions Json?
+  is_active   Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@map("vendor_staff")
+}
+
+model VendorProductRate {
+  id                String      @id @default(cuid())
+  product_id        String?
+  product_name      String
+  category_name     String
+  sub_category_name String?
+  variant           String?
+  size              String?
+  gsm               String?
+  lamination        String?
+  sides             String      @default("SINGLE")
+  moq               Int         @default(100)
+  turnaround_days   Int         @default(2)
+  tier              VendorTier?
+  vendor_id         String?
+  base_price        Float
+  gst_percent       Float       @default(18)
+  quantity_slabs    Json?
+  is_active         Boolean     @default(true)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@map("vendor_product_rates")
+}
+
+model VendorOrder {
+  id                  String           @id @default(cuid())
+  jobsheet_no         String           @unique
+  vendor_id           String
+  vendor              Vendor           @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  created_by_staff_id String?
+  party_name          String?
+  category_name       String
+  sub_category_name   String?
+  product_id          String?
+  product_name        String
+  variant             String?
+  size                String?
+  paper_gsm           String?
+  lamination          String?
+  sides               String           @default("SINGLE")
+  quantity            Int              @default(100)
+  unit_rate           Float            @default(0)
+  subtotal            Float            @default(0)
+  gst_percent         Float            @default(18)
+  gst_amount          Float            @default(0)
+  total_amount        Float            @default(0)
+  privacy_packing     Boolean          @default(false)
+  design_file_url     String?          @db.Text
+  design_file_name    String?
+  notes               String?          @db.Text
+  stage               VendorOrderStage @default(PLACED)
+  timeline            Json?
+  press_branch        String?
+  courier_name        String?
+  tracking_number     String?
+  tracking_url        String?          @db.Text
+  expected_delivery   DateTime?
+  is_reprint          Boolean          @default(false)
+  parent_order_id     String?
+  invoice_number      String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@map("vendor_orders")
+}
+
+model WalletTransaction {
+  id                  String         @id @default(cuid())
+  tx_code             String         @unique
+  vendor_id           String
+  vendor              Vendor         @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  type                WalletTxType
+  amount              Float
+  balance_before      Float          @default(0)
+  balance_after       Float          @default(0)
+  status              WalletTxStatus @default(SUCCESS)
+  reference_type      String         @default("ADMIN_ADJUST")
+  reference_id        String?
+  razorpay_order_id   String?
+  razorpay_payment_id String?
+  description         String?        @db.Text
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@map("wallet_transactions")
+}
+
+model VendorNote {
+  id          String   @id @default(cuid())
+  note_number String   @unique
+  vendor_id   String
+  vendor      Vendor   @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  order_id    String?
+  type        NoteType
+  amount      Float
+  gst_amount  Float    @default(0)
+  reason      String   @db.Text
+  issued_by   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("vendor_notes")
+}
+
+model VendorComplaint {
+  id                  String          @id @default(cuid())
+  ticket_no           String          @unique
+  vendor_id           String
+  vendor              Vendor          @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  order_id            String?
+  jobsheet_no         String?
+  type                ComplaintType   @default(REPRINT)
+  subject             String
+  description         String          @db.Text
+  attachment_url      String?         @db.Text
+  status              ComplaintStatus @default(OPEN)
+  assigned_department String?
+  assigned_officer    String?
+  admin_reply         String?         @db.Text
+  resolution_note     String?         @db.Text
+  rating              Int?
+  feedback            String?         @db.Text
+  timeline            Json?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@map("vendor_complaints")
+}
+
+model VendorFranchiseApplication {
+  id                String          @id @default(cuid())
+  application_no    String          @unique
+  vendor_id         String
+  vendor            Vendor          @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  business_name     String
+  contact_name      String
+  phone             String
+  email             String
+  city              String
+  state             String
+  address           String?         @db.Text
+  space_sqft        String?
+  investment_budget String?
+  existing_machines String?         @db.Text
+  experience_years  String?
+  notes             String?         @db.Text
+  status            FranchiseStatus @default(PENDING)
+  admin_remarks     String?         @db.Text
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@map("vendor_franchise_applications")
+}
+
+model VendorAnnouncement {
+  id         String   @id @default(cuid())
+  title      String
+  message    String   @db.Text
+  type       String   @default("ANNOUNCEMENT")
+  banner_url String?  @db.Text
+  link_url   String?  @db.Text
+  is_active  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("vendor_announcements")
+}
+
+model VendorTrainingVideo {
+  id            String   @id @default(cuid())
+  title         String
+  category      String   @default("Getting Started")
+  video_url     String   @db.Text
+  thumbnail_url String?  @db.Text
+  duration      String?
+  description   String?  @db.Text
+  sort_order    Int      @default(0)
+  is_active     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("vendor_training_videos")
+}
+
+model VendorSupportDirectory {
+  id            String   @id @default(cuid())
+  name          String
+  department    String
+  designation   String?
+  phone         String?
+  whatsapp      String?
+  email         String?
+  working_hours String?
+  is_active     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("vendor_support_directory")
+}
+
+model VendorNearbyPrinter {
+  id          String   @id @default(cuid())
+  name        String
+  city        String
+  state       String
+  address     String?  @db.Text
+  phone       String?
+  email       String?
+  machines    String?  @db.Text
+  specialties String?  @db.Text
+  is_active   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("vendor_nearby_printers")
+}
+
+model VendorShopCategory {
+  id          String              @id @default(cuid())
+  vendor_id   String
+  vendor      Vendor              @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  name        String
+  description String?             @db.Text
+  is_active   Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  products    VendorShopProduct[]
+
+  @@map("vendor_shop_categories")
+}
+
+model VendorShopProduct {
+  id          String              @id @default(cuid())
+  vendor_id   String
+  vendor      Vendor              @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  category_id String?
+  category    VendorShopCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  name        String
+  unit        String              @default("pcs")
+  rate        Float               @default(0)
+  gst_percent Float               @default(18)
+  description String?             @db.Text
+  is_active   Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@map("vendor_shop_products")
+}
+
+model VendorShopOrder {
+  id             String   @id @default(cuid())
+  vendor_id      String
+  vendor         Vendor   @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  jobsheet_no    String
+  customer_name  String
+  customer_phone String?
+  customer_email String?
+  items          Json
+  subtotal       Float    @default(0)
+  gst_amount     Float    @default(0)
+  total_amount   Float    @default(0)
+  paid_amount    Float    @default(0)
+  status         String   @default("PENDING")
+  notes          String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("vendor_shop_orders")
+}
+
+model VendorSystemSettings {
+  id                    String   @id @default("default")
+  notification_settings Json?
+  franchise_info        Json?
+  default_gst_percent   Float    @default(18)
+  default_low_balance   Float    @default(1000)
+  updatedAt             DateTime @updatedAt
+
+  @@map("vendor_system_settings")
 }

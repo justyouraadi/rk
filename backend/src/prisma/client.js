@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 import prismaPkg from "@prisma/client";
 const { PrismaClient } = prismaPkg;
 
@@ -11,27 +12,18 @@ function createPrismaClient() {
         throw new Error("DATABASE_URL is not set in environment variables.");
     }
 
-    try {
-        const parsed = new URL(connectionString);
-        const adapter = new PrismaMariaDb({
-            host: parsed.hostname,
-            port: parseInt(parsed.port || "3306", 10),
-            user: decodeURIComponent(parsed.username),
-            password: decodeURIComponent(parsed.password),
-            database: parsed.pathname.replace(/^\//, ""),
-            connectTimeout: 30000,
-            acquireTimeout: 30000,
-            connectionLimit: 10,
-        });
+    const pool = new pg.Pool({
+        connectionString,
+        connectionTimeoutMillis: 30000,
+        idleTimeoutMillis: 30000,
+        max: 10,
+    });
+    const adapter = new PrismaPg(pool);
 
-        return new PrismaClient({
-            adapter,
-            log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-        });
-    } catch {
-        const adapter = new PrismaMariaDb(connectionString);
-        return new PrismaClient({ adapter });
-    }
+    return new PrismaClient({
+        adapter,
+        log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    });
 }
 
 export const prisma = globalForPrisma.prisma || createPrismaClient();

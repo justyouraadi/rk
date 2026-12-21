@@ -46,6 +46,17 @@ const NAV = [
             { l: "Blog / CMS", p: "/admin/blog", i: FileEdit },
         ]
     },
+    {
+        section: "Vendor Hub", items: [
+            { l: "Vendors", p: "/admin/vendors", i: Users },
+            { l: "Vendor Rates", p: "/admin/vendor-rates", i: Tag },
+            { l: "Vendor Orders", p: "/admin/vendor-orders", i: ShoppingCart },
+            { l: "Wallet & Notes", p: "/admin/vendor-wallet", i: Wallet },
+            { l: "Complaints", p: "/admin/vendor-complaints", i: FileText },
+            { l: "Vendor Reports", p: "/admin/vendor-reports", i: ClipboardList },
+            { l: "Vendor Content", p: "/admin/vendor-content", i: Settings },
+        ]
+    },
     { section: "System", items: [{ l: "Settings", p: "/admin/settings", i: Settings }] },
 ];
 
