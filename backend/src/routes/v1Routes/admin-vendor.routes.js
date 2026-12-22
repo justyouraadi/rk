@@ -43,18 +43,22 @@ router.put("/franchise/:id", AdminVendorController.updateFranchiseApp);
 // Content & Settings
 router.get("/announcements", AdminVendorController.listAnnouncements);
 router.post("/announcements", AdminVendorController.createAnnouncement);
+router.put("/announcements/:id", AdminVendorController.updateAnnouncement);
 router.delete("/announcements/:id", AdminVendorController.deleteAnnouncement);
 
 router.get("/videos", AdminVendorController.listTrainingVideos);
 router.post("/videos", AdminVendorController.createTrainingVideo);
+router.put("/videos/:id", AdminVendorController.updateTrainingVideo);
 router.delete("/videos/:id", AdminVendorController.deleteTrainingVideo);
 
 router.get("/support-directory", AdminVendorController.listSupportDirectory);
 router.post("/support-directory", AdminVendorController.createSupportDirectory);
+router.put("/support-directory/:id", AdminVendorController.updateSupportDirectory);
 router.delete("/support-directory/:id", AdminVendorController.deleteSupportDirectory);
 
 router.get("/nearby-printers", AdminVendorController.listNearbyPrinters);
 router.post("/nearby-printers", AdminVendorController.createNearbyPrinter);
+router.put("/nearby-printers/:id", AdminVendorController.updateNearbyPrinter);
 router.delete("/nearby-printers/:id", AdminVendorController.deleteNearbyPrinter);
 
 router.get("/settings", AdminVendorController.getSettings);

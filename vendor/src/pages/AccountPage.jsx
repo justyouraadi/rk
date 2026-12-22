@@ -21,7 +21,7 @@ export default function AccountPage() {
     pincode: vendor?.pincode || '',
     low_balance_threshold: vendor?.low_balance_threshold || 1000,
   });
-  const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '' });
+  const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [staffForm, setStaffForm] = useState({ name: '', email: '', phone: '', password: '', role: 'OPERATOR' });
 
   const loadStaff = async () => { setStaff(await vendorApi.listStaff()); };
@@ -62,9 +62,30 @@ export default function AccountPage() {
       )}
 
       {tab === 'password' && (
-        <form onSubmit={async (e) => { e.preventDefault(); try { await vendorApi.changePassword(pwdForm); setPwdForm({ oldPassword: '', newPassword: '' }); setMsg('Password updated!'); } catch (err) { setError(err.message); } }} className="ax-card max-w-md space-y-4">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(''); setMsg('');
+            if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+              setError('New password and confirmation do not match.');
+              return;
+            }
+            if (pwdForm.newPassword.length < 8 || !/[A-Za-z]/.test(pwdForm.newPassword) || !/\d/.test(pwdForm.newPassword)) {
+              setError('Password must be at least 8 characters and include both letters and numbers.');
+              return;
+            }
+            try {
+              await vendorApi.changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword });
+              setPwdForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+              setMsg('Password updated successfully!');
+            } catch (err) { setError(err.message); }
+          }}
+          className="ax-card max-w-md space-y-4"
+        >
           <PasswordInput label="Current Password" isRequired value={pwdForm.oldPassword} onChange={(v) => setPwdForm({ ...pwdForm, oldPassword: v })} />
           <PasswordInput label="New Password" isRequired value={pwdForm.newPassword} onChange={(v) => setPwdForm({ ...pwdForm, newPassword: v })} />
+          <PasswordInput label="Confirm New Password" isRequired value={pwdForm.confirmPassword} onChange={(v) => setPwdForm({ ...pwdForm, confirmPassword: v })} />
+          <p className="text-[11px] ax-muted">Policy: Minimum 8 characters with at least one letter and one number.</p>
           <button className="ax-btn ax-btn-primary">Update Password</button>
         </form>
       )}

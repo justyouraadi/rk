@@ -99,6 +99,11 @@ class AdminVendorService {
         base_price: Number(data.base_price || 0),
         gst_percent: Number(data.gst_percent ?? 18),
         quantity_slabs: data.quantity_slabs || null,
+        allowed_gsm: data.allowed_gsm || null,
+        allowed_laminations: data.allowed_laminations || null,
+        allowed_sides: data.allowed_sides || null,
+        gsm_addons: data.gsm_addons || null,
+        lamination_addons: data.lamination_addons || null,
         is_active: data.is_active !== false,
       },
     });
@@ -151,14 +156,45 @@ class AdminVendorService {
     const order = await prisma.vendorOrder.findUnique({ where: { id } });
     if (!order) throw new AppError("Vendor order not found", StatusCodes.NOT_FOUND);
 
+    // Enforce valid order stage sequence
+    const ALLOWED_TRANSITIONS = {
+      PLACED: ["FILE_CHECK", "DESIGN_APPROVAL", "PRINTING", "CANCELLED"],
+      FILE_CHECK: ["DESIGN_APPROVAL", "PRINTING", "CANCELLED"],
+      DESIGN_APPROVAL: ["PRINTING", "CANCELLED"],
+      PRINTING: ["LAMINATION", "CUTTING", "PACKING", "READY", "CANCELLED", "REPRINT"],
+      LAMINATION: ["CUTTING", "PACKING", "READY", "CANCELLED", "REPRINT"],
+      CUTTING: ["PACKING", "READY", "CANCELLED", "REPRINT"],
+      PACKING: ["READY", "DISPATCHED", "CANCELLED", "REPRINT"],
+      READY: ["DISPATCHED", "DELIVERED", "CANCELLED", "REPRINT"],
+      DISPATCHED: ["DELIVERED", "REPRINT"],
+      DELIVERED: ["REPRINT"],
+      REPRINT: ["FILE_CHECK", "PRINTING", "LAMINATION", "CUTTING", "PACKING", "READY", "DISPATCHED", "DELIVERED", "CANCELLED"],
+      CANCELLED: [],
+    };
+
     const timeline = Array.isArray(order.timeline) ? [...order.timeline] : [];
     const updateData = {};
 
     if (data.stage && data.stage !== order.stage) {
+      const allowedNext = ALLOWED_TRANSITIONS[order.stage] || [];
+      if (!allowedNext.includes(data.stage)) {
+        throw new AppError(
+          `Invalid stage transition: cannot move from ${order.stage} to ${data.stage}. Allowed next stages: ${allowedNext.join(", ") || "none"}`,
+          StatusCodes.BAD_REQUEST
+        );
+      }
+      if (data.stage === "CANCELLED" && !String(data.cancel_reason || data.timeline_note || "").trim()) {
+        throw new AppError("Cancel reason is required when cancelling an order.", StatusCodes.BAD_REQUEST);
+      }
       updateData.stage = data.stage;
+      if (data.stage === "CANCELLED") {
+        updateData.cancel_reason = String(data.cancel_reason || data.timeline_note).trim();
+      }
       timeline.push({
         stage: data.stage,
-        note: data.timeline_note || `Stage updated to ${data.stage}`,
+        note: data.stage === "CANCELLED"
+          ? `Cancelled: ${updateData.cancel_reason}`
+          : (data.timeline_note || `Stage updated to ${data.stage}`),
         by: adminName,
         timestamp: new Date().toISOString(),
       });
@@ -371,7 +407,7 @@ class AdminVendorService {
   }
 
   // ---- REPORTS ----
-  async getReports() {
+  async getReports(filters = {}) {
     const [vendors, orders, transactions, notes] = await Promise.all([
       prisma.vendor.findMany({ select: { id: true, vendor_code: true, business_name: true, city: true, state: true, tier: true, total_orders_count: true, total_spent: true, wallet_balance: true } }),
       prisma.vendorOrder.findMany({ orderBy: { createdAt: "desc" } }),
@@ -379,8 +415,24 @@ class AdminVendorService {
       prisma.vendorNote.findMany({ orderBy: { createdAt: "desc" } }),
     ]);
 
+    const monthFilter = filters?.month && filters.month !== "ALL" ? String(filters.month) : null;
+    const activeOrders = orders.filter((o) => {
+      if (o.stage === "CANCELLED") return false;
+      if (!monthFilter) return true;
+      const d = new Date(o.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return key === monthFilter;
+    });
+
+    const filteredLedger = monthFilter
+      ? transactions.filter((t) => {
+          const d = new Date(t.createdAt);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === monthFilter;
+        })
+      : transactions;
+
     const monthlyMap = {};
-    for (const o of orders) {
+    for (const o of orders.filter((x) => x.stage !== "CANCELLED")) {
       const d = new Date(o.createdAt);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       if (!monthlyMap[key]) monthlyMap[key] = { month: key, orders: 0, sales: 0, gst: 0 };
@@ -389,9 +441,22 @@ class AdminVendorService {
       monthlyMap[key].gst = Math.round((monthlyMap[key].gst + Number(o.gst_amount || 0)) * 100) / 100;
     }
 
+    const vendorTotals = {};
+    for (const o of activeOrders) {
+      vendorTotals[o.vendor_id] = vendorTotals[o.vendor_id] || { orders: 0, sales: 0 };
+      vendorTotals[o.vendor_id].orders += 1;
+      vendorTotals[o.vendor_id].sales = Math.round((vendorTotals[o.vendor_id].sales + Number(o.total_amount || 0)) * 100) / 100;
+    }
+
+    const vendorSales = vendors.map((v) => ({
+      ...v,
+      total_orders_count: monthFilter ? (vendorTotals[v.id]?.orders || 0) : (vendorTotals[v.id]?.orders || 0),
+      total_spent: monthFilter ? (vendorTotals[v.id]?.sales || 0) : (vendorTotals[v.id]?.sales || 0),
+    })).sort((a, b) => b.total_spent - a.total_spent);
+
     const cityMap = {};
     const stateMap = {};
-    for (const v of vendors) {
+    for (const v of vendorSales) {
       const c = v.city || "Unknown";
       const s = v.state || "Unknown";
       cityMap[c] = (cityMap[c] || 0) + Number(v.total_spent || 0);
@@ -399,13 +464,15 @@ class AdminVendorService {
     }
 
     return {
-      vendor_sales: vendors.sort((a, b) => b.total_spent - a.total_spent),
+      selected_month: monthFilter || "ALL",
+      available_months: Object.keys(monthlyMap).sort().reverse(),
+      vendor_sales: vendorSales,
       monthly_performance: Object.values(monthlyMap).sort((a, b) => a.month.localeCompare(b.month)),
       city_ranking: Object.entries(cityMap).map(([city, total]) => ({ city, total })).sort((a, b) => b.total - a.total),
       state_ranking: Object.entries(stateMap).map(([state, total]) => ({ state, total })).sort((a, b) => b.total - a.total),
-      ledger: transactions,
+      ledger: filteredLedger,
       notes,
-      invoices: orders.map((o) => ({
+      invoices: activeOrders.map((o) => ({
         invoice_number: o.invoice_number || o.jobsheet_no,
         jobsheet_no: o.jobsheet_no,
         party_name: o.party_name,
@@ -433,18 +500,22 @@ class AdminVendorService {
 
   async listAnnouncements() { return prisma.vendorAnnouncement.findMany({ orderBy: { createdAt: "desc" } }); }
   async createAnnouncement(data) { return prisma.vendorAnnouncement.create({ data }); }
+  async updateAnnouncement(id, data) { return prisma.vendorAnnouncement.update({ where: { id }, data }); }
   async deleteAnnouncement(id) { await prisma.vendorAnnouncement.delete({ where: { id } }); return { deleted: true }; }
 
   async listTrainingVideos() { return prisma.vendorTrainingVideo.findMany({ orderBy: { sort_order: "asc" } }); }
   async createTrainingVideo(data) { return prisma.vendorTrainingVideo.create({ data }); }
+  async updateTrainingVideo(id, data) { return prisma.vendorTrainingVideo.update({ where: { id }, data }); }
   async deleteTrainingVideo(id) { await prisma.vendorTrainingVideo.delete({ where: { id } }); return { deleted: true }; }
 
   async listSupportDirectory() { return prisma.vendorSupportDirectory.findMany({ orderBy: { department: "asc" } }); }
   async createSupportDirectory(data) { return prisma.vendorSupportDirectory.create({ data }); }
+  async updateSupportDirectory(id, data) { return prisma.vendorSupportDirectory.update({ where: { id }, data }); }
   async deleteSupportDirectory(id) { await prisma.vendorSupportDirectory.delete({ where: { id } }); return { deleted: true }; }
 
   async listNearbyPrinters() { return prisma.vendorNearbyPrinter.findMany({ orderBy: { city: "asc" } }); }
   async createNearbyPrinter(data) { return prisma.vendorNearbyPrinter.create({ data }); }
+  async updateNearbyPrinter(id, data) { return prisma.vendorNearbyPrinter.update({ where: { id }, data }); }
   async deleteNearbyPrinter(id) { await prisma.vendorNearbyPrinter.delete({ where: { id } }); return { deleted: true }; }
 
   async getSettings() {

@@ -91,6 +91,7 @@ export const vendorApi = {
   listTransactions: () => req('/wallet/transactions'),
   createWalletOrder: (amount) => req('/wallet/razorpay/order', { method: 'POST', body: JSON.stringify({ amount }) }),
   verifyWalletPayment: (data) => req('/wallet/razorpay/verify', { method: 'POST', body: JSON.stringify(data) }),
+  markWalletPaymentFailed: (data) => req('/wallet/razorpay/failed', { method: 'POST', body: JSON.stringify(data) }),
 
   // Reports
   getReports: () => req('/reports'),

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { vendorApi, uploadFile } from '@/api/vendorApi';
 import { useVendorAuth } from '@/context/VendorAuthContext';
-import { UploadCloud, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { UploadCloud, CheckCircle2, Loader2, ShieldCheck, AlertTriangle, X } from 'lucide-react';
 
 export default function AddOrderPage() {
   const { refreshProfile, vendor } = useVendorAuth();
@@ -13,6 +13,9 @@ export default function AddOrderPage() {
   const [pricing, setPricing] = useState(null);
   const [error, setError] = useState('');
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const defaultAddr = [vendor?.address, vendor?.city, vendor?.state, vendor?.pincode].filter(Boolean).join(', ');
 
   const [form, setForm] = useState({
     category_name: '',
@@ -21,11 +24,12 @@ export default function AddOrderPage() {
     product_name: '',
     variant: '',
     size: '',
-    paper_gsm: '300 GSM Art Card',
-    lamination: 'Matte',
+    paper_gsm: '',
+    lamination: 'None',
     sides: 'SINGLE',
     quantity: 500,
     party_name: '',
+    delivery_address: defaultAddr,
     privacy_packing: false,
     design_file_url: '',
     design_file_name: '',
@@ -38,6 +42,9 @@ export default function AddOrderPage() {
         setRates(list || []);
         if (list?.[0]) {
           const r = list[0];
+          const gsms = Array.isArray(r.allowed_gsm) && r.allowed_gsm.length ? r.allowed_gsm : [r.gsm || '300 GSM Art Card'];
+          const lams = Array.isArray(r.allowed_laminations) && r.allowed_laminations.length ? r.allowed_laminations : [r.lamination || 'None'];
+          const sides = Array.isArray(r.allowed_sides) && r.allowed_sides.length ? r.allowed_sides : [r.sides || 'SINGLE'];
           setForm((f) => ({
             ...f,
             category_name: r.category_name,
@@ -46,9 +53,9 @@ export default function AddOrderPage() {
             product_name: r.product_name,
             variant: r.variant || '',
             size: r.size || '',
-            paper_gsm: r.gsm || '300 GSM Art Card',
-            lamination: r.lamination || 'None',
-            sides: r.sides || 'SINGLE',
+            paper_gsm: gsms[0],
+            lamination: lams[0],
+            sides: sides[0],
             quantity: r.moq || 500,
           }));
         }
@@ -62,6 +69,43 @@ export default function AddOrderPage() {
     [rates, form.category_name]
   );
 
+  const selectedRate = useMemo(() => rates.find((r) => r.id === form.rate_id) || null, [rates, form.rate_id]);
+  const allowedGsms = useMemo(() => {
+    if (selectedRate && Array.isArray(selectedRate.allowed_gsm) && selectedRate.allowed_gsm.length > 0) return selectedRate.allowed_gsm;
+    return [selectedRate?.gsm || '300 GSM Art Card'];
+  }, [selectedRate]);
+  const allowedLams = useMemo(() => {
+    if (selectedRate && Array.isArray(selectedRate.allowed_laminations) && selectedRate.allowed_laminations.length > 0) return selectedRate.allowed_laminations;
+    return [selectedRate?.lamination || 'None'];
+  }, [selectedRate]);
+  const allowedSides = useMemo(() => {
+    if (selectedRate && Array.isArray(selectedRate.allowed_sides) && selectedRate.allowed_sides.length > 0) return selectedRate.allowed_sides;
+    return ['SINGLE', 'DOUBLE'];
+  }, [selectedRate]);
+
+  const moq = Number(selectedRate?.moq || 1);
+  const moqViolated = Number(form.quantity || 0) < moq;
+
+  const selectRateRow = (r) => {
+    if (!r) return;
+    const gsms = Array.isArray(r.allowed_gsm) && r.allowed_gsm.length ? r.allowed_gsm : [r.gsm || '300 GSM Art Card'];
+    const lams = Array.isArray(r.allowed_laminations) && r.allowed_laminations.length ? r.allowed_laminations : [r.lamination || 'None'];
+    const sides = Array.isArray(r.allowed_sides) && r.allowed_sides.length ? r.allowed_sides : [r.sides || 'SINGLE'];
+    setForm((f) => ({
+      ...f,
+      category_name: r.category_name,
+      sub_category_name: r.sub_category_name || '',
+      rate_id: r.id,
+      product_name: r.product_name,
+      variant: r.variant || '',
+      size: r.size || '',
+      paper_gsm: gsms[0],
+      lamination: lams[0],
+      sides: sides[0],
+      quantity: r.moq || 100,
+    }));
+  };
+
   useEffect(() => {
     if (!form.product_name || !form.quantity) return;
     const t = setTimeout(() => {
@@ -73,7 +117,7 @@ export default function AddOrderPage() {
         lamination: form.lamination,
         paper_gsm: form.paper_gsm,
       }).then(setPricing).catch(() => {});
-    }, 200);
+    }, 180);
     return () => clearTimeout(t);
   }, [form.rate_id, form.product_name, form.quantity, form.sides, form.lamination, form.paper_gsm]);
 
@@ -89,15 +133,34 @@ export default function AddOrderPage() {
     } finally { setUploading(false); }
   };
 
-  const handleSubmit = async (e) => {
+  const handleReviewClick = (e) => {
     e.preventDefault();
+    setError('');
+    if (moqViolated) {
+      setError(`Minimum order quantity (MOQ) for ${form.product_name} is ${moq} pcs.`);
+      return;
+    }
+    if (!form.party_name.trim()) {
+      setError('Please enter Order / Party Name.');
+      return;
+    }
+    if (!form.delivery_address.trim()) {
+      setError('Please enter a Delivery Address.');
+      return;
+    }
+    setConfirmOpen(true);
+  };
+
+  const handleConfirmPlaceOrder = async () => {
     setError(''); setSubmitting(true);
     try {
-      const res = await vendorApi.createOrder(form);
+      const res = await vendorApi.createOrder({ ...form, quantity: Number(form.quantity) });
+      setConfirmOpen(false);
       setCreatedOrder(res.order);
       await refreshProfile();
     } catch (err) {
       setError(err.message);
+      setConfirmOpen(false);
     } finally { setSubmitting(false); }
   };
 
@@ -125,12 +188,12 @@ export default function AddOrderPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">Add Trade Order</h1>
-        <p className="text-sm ax-muted">Configure specifications, upload design file, and generate instant jobsheet.</p>
+        <p className="text-sm ax-muted">Configure valid specifications, upload artwork, review pricing, and confirm your jobsheet.</p>
       </div>
 
       {error && <div className="p-3 rounded-xl text-xs font-medium ax-badge-red">{error}</div>}
 
-      <form onSubmit={handleSubmit} className="grid lg:grid-cols-3 gap-5 items-start">
+      <form onSubmit={handleReviewClick} className="grid lg:grid-cols-3 gap-5 items-start">
         <div className="lg:col-span-2 ax-card space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
@@ -139,21 +202,8 @@ export default function AddOrderPage() {
                 className="ax-select"
                 value={form.category_name}
                 onChange={(e) => {
-                  const cat = e.target.value;
-                  const first = rates.find((r) => r.category_name === cat);
-                  setForm((f) => ({
-                    ...f,
-                    category_name: cat,
-                    sub_category_name: first?.sub_category_name || '',
-                    rate_id: first?.id || '',
-                    product_name: first?.product_name || '',
-                    variant: first?.variant || '',
-                    size: first?.size || '',
-                    paper_gsm: first?.gsm || f.paper_gsm,
-                    lamination: first?.lamination || f.lamination,
-                    sides: first?.sides || 'SINGLE',
-                    quantity: first?.moq || 500,
-                  }));
+                  const first = rates.find((r) => r.category_name === e.target.value);
+                  selectRateRow(first);
                 }}
               >
                 {categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -164,22 +214,7 @@ export default function AddOrderPage() {
               <select
                 className="ax-select"
                 value={form.rate_id}
-                onChange={(e) => {
-                  const r = rates.find((x) => x.id === e.target.value);
-                  if (!r) return;
-                  setForm((f) => ({
-                    ...f,
-                    rate_id: r.id,
-                    sub_category_name: r.sub_category_name || '',
-                    product_name: r.product_name,
-                    variant: r.variant || '',
-                    size: r.size || '',
-                    paper_gsm: r.gsm || f.paper_gsm,
-                    lamination: r.lamination || f.lamination,
-                    sides: r.sides || 'SINGLE',
-                    quantity: r.moq || f.quantity,
-                  }));
-                }}
+                onChange={(e) => selectRateRow(rates.find((x) => x.id === e.target.value))}
               >
                 {filteredRates.map((r) => <option key={r.id} value={r.id}>{r.product_name} {r.variant ? `— ${r.variant}` : ''}</option>)}
               </select>
@@ -188,22 +223,33 @@ export default function AddOrderPage() {
 
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="ax-label">Quantity</label>
-              <input className="ax-input" type="number" min="1" required value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+              <label className="ax-label">Quantity (MOQ: {moq} pcs)</label>
+              <input
+                className="ax-input"
+                type="number"
+                min={moq}
+                required
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              />
+              {moqViolated && (
+                <div className="text-[11px] mt-1 flex items-center gap-1" style={{ color: 'var(--color-text-error)' }}>
+                  <AlertTriangle className="w-3 h-3" /> Minimum quantity is {moq} pcs
+                </div>
+              )}
             </div>
             <div>
               <label className="ax-label">Printing Sides</label>
               <select className="ax-select" value={form.sides} onChange={(e) => setForm({ ...form, sides: e.target.value })}>
-                <option value="SINGLE">Single Side</option>
-                <option value="DOUBLE">Double Side</option>
+                {allowedSides.map((s) => (
+                  <option key={s} value={s}>{s === 'DOUBLE' ? 'Double Side' : 'Single Side'}</option>
+                ))}
               </select>
             </div>
             <div>
               <label className="ax-label">Paper / GSM</label>
               <select className="ax-select" value={form.paper_gsm} onChange={(e) => setForm({ ...form, paper_gsm: e.target.value })}>
-                {['100 GSM Bond', '130 GSM Art Paper', '170 GSM Art Paper', '300 GSM Art Card', '350 GSM Art Card', '400 GSM Art Card', 'PVC 800 Micron', 'Vinyl Gloss'].map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
+                {allowedGsms.map((g) => <option key={g} value={g}>{g}</option>)}
               </select>
             </div>
           </div>
@@ -212,15 +258,25 @@ export default function AddOrderPage() {
             <div>
               <label className="ax-label">Lamination / Finishing</label>
               <select className="ax-select" value={form.lamination} onChange={(e) => setForm({ ...form, lamination: e.target.value })}>
-                {['None', 'Matte', 'Gloss', 'Velvet / Soft Touch', 'Spot UV', 'Gold Foil'].map((l) => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
+                {allowedLams.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
             <div>
               <label className="ax-label">Order / Party Name *</label>
               <input className="ax-input" required placeholder="Customer / job reference name" value={form.party_name} onChange={(e) => setForm({ ...form, party_name: e.target.value })} />
             </div>
+          </div>
+
+          <div>
+            <label className="ax-label">Delivery Address *</label>
+            <textarea
+              className="ax-textarea"
+              rows={2}
+              required
+              placeholder="Full shipping address with city, state & pincode"
+              value={form.delivery_address}
+              onChange={(e) => setForm({ ...form, delivery_address: e.target.value })}
+            />
           </div>
 
           <div>
@@ -271,11 +327,37 @@ export default function AddOrderPage() {
             Wallet Balance: <strong>₹{Number(vendor?.wallet_balance || 0).toLocaleString('en-IN')}</strong>
           </div>
 
-          <button type="submit" disabled={submitting} className="ax-btn ax-btn-primary w-full py-2.5">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Place Order & Generate Jobsheet'}
+          <button type="submit" disabled={submitting || moqViolated} className="ax-btn ax-btn-primary w-full py-2.5">
+            Review & Place Order
           </button>
         </div>
       </form>
+
+      {/* Explicit Confirmation Modal — never submits automatically */}
+      {confirmOpen && (
+        <div className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4">
+          <div className="ax-surface max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">Confirm Order Placement</h2>
+              <button type="button" onClick={() => setConfirmOpen(false)} className="ax-btn ax-btn-ghost p-1"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="text-xs space-y-1.5 p-3.5 rounded-xl" style={{ background: 'var(--color-background-muted)' }}>
+              <div>Product: <strong>{form.product_name}</strong></div>
+              <div>Party: <strong>{form.party_name}</strong></div>
+              <div>Specs: <strong>{form.quantity} pcs · {form.paper_gsm} · {form.lamination} · {form.sides}</strong></div>
+              <div>Delivery: <strong>{form.delivery_address}</strong></div>
+              <div>Total to Debit: <strong className="text-sm">₹{pricing?.total_amount?.toLocaleString('en-IN')}</strong></div>
+            </div>
+            <p className="text-[11px] ax-muted">By confirming, ₹{pricing?.total_amount?.toLocaleString('en-IN')} will be debited from your vendor wallet.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirmOpen(false)} className="ax-btn ax-btn-secondary">Cancel</button>
+              <button type="button" onClick={handleConfirmPlaceOrder} disabled={submitting} className="ax-btn ax-btn-primary">
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm & Debit Wallet'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

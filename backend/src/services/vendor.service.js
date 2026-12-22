@@ -34,6 +34,9 @@ function applyTierDiscount(price, discountPercent) {
 
 export function computePrice({ rate, vendorTier = "STANDARD", quantity, sides = "SINGLE", lamination = "None", paper_gsm = "" }) {
   const qty = Math.max(1, Number(quantity) || 1);
+  const moq = Number(rate?.moq || 1);
+  const moq_violated = qty < moq;
+
   // Only apply automatic tier discount when the rate row is a shared base rate (not already vendor- or tier-specific)
   const discountPercent =
     rate && !rate.vendor_id && !rate.tier
@@ -42,30 +45,53 @@ export function computePrice({ rate, vendorTier = "STANDARD", quantity, sides = 
 
   let baseUnitRate = Number(rate?.base_price ?? rate?.unit_rate ?? 10);
 
-  // Quantity slab lookup
+  // Quantity slab lookup — ALWAYS sorted ascending; below first slab uses highest (first slab) rate!
   if (Array.isArray(rate?.quantity_slabs) && rate.quantity_slabs.length > 0) {
-    const slab = rate.quantity_slabs.find(
-      (s) => qty >= Number(s.minQty || 0) && (!s.maxQty || qty <= Number(s.maxQty))
-    );
-    if (slab && slab.rate != null) {
-      baseUnitRate = Number(slab.rate);
+    const sorted = [...rate.quantity_slabs]
+      .filter((s) => s && s.rate != null && s.minQty != null)
+      .sort((a, b) => Number(a.minQty) - Number(b.minQty));
+    if (sorted.length > 0) {
+      const exact = sorted.find(
+        (s) => qty >= Number(s.minQty) && (s.maxQty == null || s.maxQty === "" || qty <= Number(s.maxQty))
+      );
+      if (exact) {
+        baseUnitRate = Number(exact.rate);
+      } else if (qty < Number(sorted[0].minQty)) {
+        // Below lowest slab -> NEVER cheaper than lowest slab!
+        baseUnitRate = Math.max(baseUnitRate, Number(sorted[0].rate));
+      } else {
+        // Above highest slab -> use best (last) slab rate
+        baseUnitRate = Number(sorted[sorted.length - 1].rate);
+      }
     }
   }
 
   let unitRate = applyTierDiscount(baseUnitRate, discountPercent);
 
-  // Multipliers for side/lamination/gsm
+  // Multipliers for side/lamination/gsm — prefer explicit addon maps from rate row if present
   let addon = 0;
   if (String(sides).toUpperCase() === "DOUBLE" && String(rate?.sides || "SINGLE").toUpperCase() !== "DOUBLE") {
     unitRate = unitRate * 1.45;
   }
-  const lam = String(lamination || "").toLowerCase();
-  if (lam.includes("matte") || lam.includes("gloss")) addon += 0.35;
-  if (lam.includes("velvet") || lam.includes("soft touch")) addon += 0.85;
-  if (lam.includes("spot uv") || lam.includes("foil")) addon += 1.25;
 
-  const gsmStr = String(paper_gsm || "");
-  if (gsmStr.includes("350") || gsmStr.includes("400")) addon += 0.3;
+  const lamKey = String(lamination || "None").trim();
+  const lamAddons = rate?.lamination_addons && typeof rate.lamination_addons === "object" ? rate.lamination_addons : null;
+  if (lamAddons && lamAddons[lamKey] != null) {
+    addon += Number(lamAddons[lamKey]) || 0;
+  } else {
+    const lam = lamKey.toLowerCase();
+    if (lam.includes("matte") || lam.includes("gloss")) addon += 0.35;
+    if (lam.includes("velvet") || lam.includes("soft touch")) addon += 0.85;
+    if (lam.includes("spot uv") || lam.includes("foil")) addon += 1.25;
+  }
+
+  const gsmKey = String(paper_gsm || "").trim();
+  const gsmAddons = rate?.gsm_addons && typeof rate.gsm_addons === "object" ? rate.gsm_addons : null;
+  if (gsmAddons && gsmAddons[gsmKey] != null) {
+    addon += Number(gsmAddons[gsmKey]) || 0;
+  } else if (gsmKey.includes("350") || gsmKey.includes("400")) {
+    addon += 0.3;
+  }
 
   const finalUnitRate = Math.round((unitRate + addon) * 100) / 100;
   const subtotal = Math.round(finalUnitRate * qty * 100) / 100;
@@ -75,6 +101,8 @@ export function computePrice({ rate, vendorTier = "STANDARD", quantity, sides = 
 
   return {
     quantity: qty,
+    moq,
+    moq_violated,
     vendor_tier: vendorTier,
     tier_discount_percent: discountPercent,
     base_unit_rate: baseUnitRate,
@@ -228,8 +256,8 @@ class VendorService {
   }
 
   async changePassword(vendorId, actor, oldPassword, newPassword) {
-    if (!newPassword || newPassword.length < 6) {
-      throw new AppError("New password must be at least 6 characters", StatusCodes.BAD_REQUEST);
+    if (!newPassword || newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      throw new AppError("New password must be at least 8 characters and include both letters and numbers", StatusCodes.BAD_REQUEST);
     }
     if (actor.type === "VENDOR_STAFF") {
       const staff = await prisma.vendorStaff.findUnique({ where: { id: actor.id } });
@@ -335,8 +363,8 @@ class VendorService {
       announcements,
       allVendorsForRank,
     ] = await Promise.all([
-      prisma.vendorOrder.count({ where: { vendor_id: vendorId } }),
-      prisma.vendorOrder.findMany({ where: { vendor_id: vendorId, createdAt: { gte: startOfMonth } } }),
+      prisma.vendorOrder.count({ where: { vendor_id: vendorId, stage: { not: "CANCELLED" } } }),
+      prisma.vendorOrder.findMany({ where: { vendor_id: vendorId, stage: { not: "CANCELLED" }, createdAt: { gte: startOfMonth } } }),
       prisma.vendorOrder.findMany({ where: { vendor_id: vendorId }, orderBy: { createdAt: "desc" }, take: 8 }),
       prisma.vendorAnnouncement.findMany({ where: { is_active: true }, orderBy: { createdAt: "desc" }, take: 6 }),
       prisma.vendor.findMany({
@@ -473,6 +501,13 @@ class VendorService {
     }
 
     const pricing = await this.calculatePrice(vendorId, vendor.tier, data);
+    // Enforce MOQ
+    if (pricing.moq_violated) {
+      throw new AppError(
+        `Minimum order quantity (MOQ) for ${data.product_name} is ${pricing.moq} pcs. You entered ${pricing.quantity} pcs.`,
+        StatusCodes.BAD_REQUEST
+      );
+    }
     if (vendor.wallet_balance < pricing.total_amount) {
       throw new AppError(
         `Insufficient wallet balance (₹${vendor.wallet_balance.toFixed(2)}). Required: ₹${pricing.total_amount.toFixed(2)}. Please add money via Razorpay.`,
@@ -518,6 +553,7 @@ class VendorService {
           privacy_packing: Boolean(data.privacy_packing),
           design_file_url: data.design_file_url || null,
           design_file_name: data.design_file_name || null,
+          delivery_address: data.delivery_address || [vendor.address, vendor.city, vendor.state, vendor.pincode].filter(Boolean).join(", ") || null,
           notes: data.notes || null,
           stage: "PLACED",
           invoice_number,
@@ -595,6 +631,23 @@ class VendorService {
       notes: { vendor_id: vendorId, purpose: "VENDOR_WALLET_TOPUP" },
     });
 
+    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
+    // Create PENDING wallet transaction so incomplete/failed payments are always visible in ledger & admin
+    await prisma.walletTransaction.create({
+      data: {
+        tx_code: genCode("WTX"),
+        vendor_id: vendorId,
+        type: "CREDIT",
+        amount: numAmount,
+        balance_before: vendor?.wallet_balance || 0,
+        balance_after: vendor?.wallet_balance || 0,
+        status: "PENDING",
+        reference_type: "RAZORPAY_TOPUP",
+        razorpay_order_id: rzpOrder.id,
+        description: `Razorpay wallet top-up initiated (${rzpOrder.id})`,
+      },
+    });
+
     return {
       razorpay_order_id: rzpOrder.id,
       amount: numAmount,
@@ -602,6 +655,38 @@ class VendorService {
       currency: rzpOrder.currency,
       key_id: ServerConfig.Razorpay.KEY_ID,
     };
+  }
+
+  async markWalletPaymentFailed(vendorId, { razorpay_order_id, razorpay_payment_id, reason }) {
+    const existing = razorpay_order_id
+      ? await prisma.walletTransaction.findFirst({ where: { vendor_id: vendorId, razorpay_order_id } })
+      : null;
+    if (existing) {
+      return prisma.walletTransaction.update({
+        where: { id: existing.id },
+        data: {
+          status: "FAILED",
+          razorpay_payment_id: razorpay_payment_id || existing.razorpay_payment_id,
+          description: `Payment failed: ${reason || "Cancelled or declined by user"}`,
+        },
+      });
+    }
+    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
+    return prisma.walletTransaction.create({
+      data: {
+        tx_code: genCode("WTX"),
+        vendor_id: vendorId,
+        type: "CREDIT",
+        amount: 0,
+        balance_before: vendor?.wallet_balance || 0,
+        balance_after: vendor?.wallet_balance || 0,
+        status: "FAILED",
+        reference_type: "RAZORPAY_TOPUP",
+        razorpay_order_id: razorpay_order_id || null,
+        razorpay_payment_id: razorpay_payment_id || null,
+        description: `Payment failed: ${reason || "Cancelled or declined"}`,
+      },
+    });
   }
 
   async verifyWalletRazorpayPayment(vendorId, { razorpay_order_id, razorpay_payment_id, razorpay_signature, amount }) {
@@ -619,7 +704,7 @@ class VendorService {
     }
 
     const existing = await prisma.walletTransaction.findFirst({
-      where: { razorpay_payment_id },
+      where: { razorpay_payment_id, status: "SUCCESS" },
     });
     if (existing) {
       const v = await prisma.vendor.findUnique({ where: { id: vendorId } });
@@ -633,21 +718,36 @@ class VendorService {
         where: { id: vendorId },
         data: { wallet_balance: { increment: creditAmount } },
       });
-      const wtx = await tx.walletTransaction.create({
-        data: {
-          tx_code: genCode("WTX"),
-          vendor_id: vendorId,
-          type: "CREDIT",
-          amount: creditAmount,
-          balance_before: vendor.wallet_balance,
-          balance_after: updated.wallet_balance,
-          status: "SUCCESS",
-          reference_type: "RAZORPAY_TOPUP",
-          razorpay_order_id,
-          razorpay_payment_id,
-          description: `Wallet top-up via Razorpay (${razorpay_payment_id})`,
-        },
+      const pendingTx = await tx.walletTransaction.findFirst({
+        where: { vendor_id: vendorId, razorpay_order_id, status: "PENDING" },
       });
+      const wtx = pendingTx
+        ? await tx.walletTransaction.update({
+            where: { id: pendingTx.id },
+            data: {
+              amount: creditAmount,
+              balance_before: vendor.wallet_balance,
+              balance_after: updated.wallet_balance,
+              status: "SUCCESS",
+              razorpay_payment_id,
+              description: `Wallet top-up via Razorpay (${razorpay_payment_id})`,
+            },
+          })
+        : await tx.walletTransaction.create({
+            data: {
+              tx_code: genCode("WTX"),
+              vendor_id: vendorId,
+              type: "CREDIT",
+              amount: creditAmount,
+              balance_before: vendor.wallet_balance,
+              balance_after: updated.wallet_balance,
+              status: "SUCCESS",
+              reference_type: "RAZORPAY_TOPUP",
+              razorpay_order_id,
+              razorpay_payment_id,
+              description: `Wallet top-up via Razorpay (${razorpay_payment_id})`,
+            },
+          });
       return { transaction: wtx, wallet_balance: updated.wallet_balance };
     });
 
@@ -669,8 +769,9 @@ class VendorService {
       prisma.vendorNote.findMany({ where: { vendor_id: vendorId }, orderBy: { createdAt: "desc" } }),
     ]);
 
+    const activeOrders = orders.filter((o) => o.stage !== "CANCELLED");
     const monthlyMap = {};
-    for (const o of orders) {
+    for (const o of activeOrders) {
       const d = new Date(o.createdAt);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       if (!monthlyMap[key]) monthlyMap[key] = { month: key, orders: 0, sales: 0, gst: 0 };
@@ -679,7 +780,7 @@ class VendorService {
       monthlyMap[key].gst = Math.round((monthlyMap[key].gst + Number(o.gst_amount || 0)) * 100) / 100;
     }
 
-    const invoices = orders.map((o) => ({
+    const invoices = activeOrders.map((o) => ({
       invoice_number: o.invoice_number || o.jobsheet_no,
       jobsheet_no: o.jobsheet_no,
       party_name: o.party_name,
@@ -753,6 +854,15 @@ class VendorService {
 
   // ---- FRANCHISE ----
   async applyFranchise(vendorId, data) {
+    const existingActive = await prisma.vendorFranchiseApplication.findFirst({
+      where: { vendor_id: vendorId, status: { in: ["PENDING", "UNDER_REVIEW"] } },
+    });
+    if (existingActive) {
+      throw new AppError(
+        `You already have an active application (${existingActive.application_no}) with status ${existingActive.status}. Please wait for review before re-applying.`,
+        StatusCodes.BAD_REQUEST
+      );
+    }
     const application_no = genCode("FRN");
     return prisma.vendorFranchiseApplication.create({
       data: {

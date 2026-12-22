@@ -34,6 +34,7 @@ router.get("/orders/:id", VendorController.getOrderById);
 router.get("/wallet/transactions", VendorController.listWalletTransactions);
 router.post("/wallet/razorpay/order", VendorController.createWalletOrder);
 router.post("/wallet/razorpay/verify", VendorController.verifyWalletPayment);
+router.post("/wallet/razorpay/failed", VendorController.markWalletPaymentFailed);
 
 router.get("/reports", VendorController.getReports);
 

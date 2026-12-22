@@ -19,8 +19,8 @@ export default function LoginPage() {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [reg, setReg] = useState({
-    business_name: '', owner_name: '', email: '', phone: '', password: '',
-    gst_number: '', city: '', state: '', pincode: '', address: '',
+    business_name: '', owner_name: '', email: '', phone: '', password: '', confirm_password: '',
+    gst_number: '', city: '', state: '', pincode: '', address: '', accepted_terms: false,
   });
 
   const handleLogin = async (e) => {
@@ -33,7 +33,20 @@ export default function LoginPage() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    setError(''); setLoading(true);
+    setError('');
+    if (reg.password !== reg.confirm_password) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (reg.password.length < 8 || !/[A-Za-z]/.test(reg.password) || !/\d/.test(reg.password)) {
+      setError('Password must be at least 8 characters with letters and numbers.');
+      return;
+    }
+    if (!reg.accepted_terms) {
+      setError('Please accept the Terms & Conditions to register.');
+      return;
+    }
+    setLoading(true);
     try { await register(reg); nav('/'); }
     catch (err) { setError(err.message); }
     finally { setLoading(false); }
@@ -134,13 +147,21 @@ export default function LoginPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <PasswordInput label="Password" isRequired value={reg.password} onChange={(v) => setReg({ ...reg, password: v })} />
-                  <TextInput label="GST Number" value={reg.gst_number} onChange={(v) => setReg({ ...reg, gst_number: v })} />
+                  <PasswordInput label="Confirm Password" isRequired value={reg.confirm_password} onChange={(v) => setReg({ ...reg, confirm_password: v })} />
                 </div>
+                <TextInput label="GST Number (Optional)" value={reg.gst_number} onChange={(v) => setReg({ ...reg, gst_number: v })} placeholder="e.g. 08ABCDE1234F1Z5" />
                 <div className="grid grid-cols-3 gap-2">
                   <TextInput label="City" value={reg.city} onChange={(v) => setReg({ ...reg, city: v })} />
                   <TextInput label="State" value={reg.state} onChange={(v) => setReg({ ...reg, state: v })} />
                   <TextInput label="Pincode" value={reg.pincode} onChange={(v) => setReg({ ...reg, pincode: v })} />
                 </div>
+                <label className="flex items-start gap-2 text-xs ax-muted cursor-pointer pt-1">
+                  <input type="checkbox" className="mt-0.5" checked={reg.accepted_terms} onChange={(e) => setReg({ ...reg, accepted_terms: e.target.checked })} />
+                  <span>I agree to the RK Printers Vendor Terms & Conditions and trade policies.</span>
+                </label>
+                <p className="text-[11px] ax-muted p-2.5 rounded-lg" style={{ background: 'var(--color-background-muted)' }}>
+                  Note: New vendor accounts require Admin approval before placing trade orders.
+                </p>
                 <Button type="submit" label="Create Vendor Account" variant="primary" width="100%" isLoading={loading} />
               </form>
             )}

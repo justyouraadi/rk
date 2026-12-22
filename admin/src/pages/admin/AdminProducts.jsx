@@ -41,7 +41,7 @@ export default function AdminProducts() {
         setLoading(true);
         try {
             const [prods, inds, cats] = await Promise.all([
-                api.entities.Product.list("-updated_date", 1000),
+                api.entities.Product.list("-updated_date", 2000),
                 api.entities.Industry.list("sort_order", 500),
                 api.entities.Category.list("-created_date", 500),
             ]);

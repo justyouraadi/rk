@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, Navigate } from "react-router-dom";
 import {
     LayoutDashboard, Users, FileText, ClipboardList, Package, Boxes,
@@ -6,6 +6,7 @@ import {
     ShoppingCart, Truck, Palette, Factory, Layers, UploadCloud, History, Library, Loader2
 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { api } from "@/api/apiClient";
 import { BRAND } from "@/lib/brand";
 
 const NAV = [
@@ -64,7 +65,15 @@ export default function AdminLayout() {
     const loc = useLocation();
     const nav = useNavigate();
     const [open, setOpen] = useState(false);
+    const [notifOpen, setNotifOpen] = useState(false);
+    const [notifs, setNotifs] = useState([]);
     const { user, isAuthenticated, isLoadingAuth, logout } = useAuth();
+
+    useEffect(() => {
+        if (isAuthenticated) {
+            api.entities.Notification.list("-created_date", 10).then((d) => setNotifs(d || [])).catch(() => {});
+        }
+    }, [isAuthenticated]);
 
     const isActive = (p) => (p === "/admin" ? loc.pathname === "/admin" : loc.pathname.startsWith(p));
 
@@ -127,7 +136,30 @@ export default function AdminLayout() {
                         <input className="rk-input pl-10 py-2" placeholder="Search..." />
                     </div>
                     <div className="ml-auto flex items-center gap-3">
-                        <button className="relative grid h-9 w-9 place-items-center rounded-lg border border-black/10 hover:bg-muted"><Bell className="h-4 w-4" /><span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rk-red" /></button>
+                        <div className="relative">
+                            <button onClick={() => setNotifOpen((o) => !o)} className="relative grid h-9 w-9 place-items-center rounded-lg border border-black/10 hover:bg-muted" title="Notifications">
+                                <Bell className="h-4 w-4" />
+                                {notifs.length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rk-red" />}
+                            </button>
+                            {notifOpen && (
+                                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-black/10 shadow-xl z-50 overflow-hidden">
+                                    <div className="px-4 py-2.5 border-b border-black/8 flex justify-between items-center">
+                                        <span className="font-bold text-xs">Notifications ({notifs.length})</span>
+                                        <button onClick={() => setNotifOpen(false)} className="text-xs text-ink-soft hover:text-ink">Close</button>
+                                    </div>
+                                    <div className="max-h-72 overflow-y-auto divide-y divide-black/5">
+                                        {notifs.length === 0 ? (
+                                            <p className="p-4 text-xs text-ink-soft text-center">No notifications.</p>
+                                        ) : notifs.map((n) => (
+                                            <div key={n.id} className="p-3 text-xs">
+                                                <p className="font-semibold text-ink">{n.title}</p>
+                                                <p className="text-ink-soft mt-0.5">{n.message}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                         <a href="https://rkprinter.in" target="_blank" rel="noreferrer" className="text-sm font-semibold text-ink-soft hover:text-rk-red hidden sm:block">View Site</a>
                         <div className="flex items-center gap-2.5 pl-2 border-l border-black/10">
                             <span className="grid h-9 w-9 place-items-center rounded-full bg-ink text-white text-sm font-bold uppercase">

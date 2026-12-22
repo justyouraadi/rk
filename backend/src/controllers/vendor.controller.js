@@ -42,6 +42,7 @@ export default {
 
   createWalletOrder: handle((req) => VendorService.createWalletRazorpayOrder(req.vendor.id, req.body.amount), StatusCodes.CREATED, "Razorpay order created"),
   verifyWalletPayment: handle((req) => VendorService.verifyWalletRazorpayPayment(req.vendor.id, req.body), StatusCodes.OK, "Wallet recharged successfully"),
+  markWalletPaymentFailed: handle((req) => VendorService.markWalletPaymentFailed(req.vendor.id, req.body), StatusCodes.OK, "Payment failure recorded"),
   listWalletTransactions: handle((req) => VendorService.listWalletTransactions(req.vendor.id), StatusCodes.OK, "Transactions loaded"),
 
   getReports: handle((req) => VendorService.getReports(req.vendor.id), StatusCodes.OK, "Reports loaded"),

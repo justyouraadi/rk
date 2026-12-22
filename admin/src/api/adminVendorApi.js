@@ -71,7 +71,10 @@ export const adminVendorApi = {
   updateComplaint: (id, data) => req(`/complaints/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Reports
-  getReports: () => req('/reports'),
+  getReports: (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v && v !== 'ALL')).toString();
+    return req(`/reports${q ? `?${q}` : ''}`);
+  },
 
   // Franchise
   listFranchiseApps: () => req('/franchise'),
@@ -80,18 +83,22 @@ export const adminVendorApi = {
   // Content & Settings
   listAnnouncements: () => req('/announcements'),
   createAnnouncement: (data) => req('/announcements', { method: 'POST', body: JSON.stringify(data) }),
+  updateAnnouncement: (id, data) => req(`/announcements/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteAnnouncement: (id) => req(`/announcements/${id}`, { method: 'DELETE' }),
 
   listVideos: () => req('/videos'),
   createVideo: (data) => req('/videos', { method: 'POST', body: JSON.stringify(data) }),
+  updateVideo: (id, data) => req(`/videos/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteVideo: (id) => req(`/videos/${id}`, { method: 'DELETE' }),
 
   listSupportDirectory: () => req('/support-directory'),
   createSupportDirectory: (data) => req('/support-directory', { method: 'POST', body: JSON.stringify(data) }),
+  updateSupportDirectory: (id, data) => req(`/support-directory/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteSupportDirectory: (id) => req(`/support-directory/${id}`, { method: 'DELETE' }),
 
   listNearbyPrinters: () => req('/nearby-printers'),
   createNearbyPrinter: (data) => req('/nearby-printers', { method: 'POST', body: JSON.stringify(data) }),
+  updateNearbyPrinter: (id, data) => req(`/nearby-printers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteNearbyPrinter: (id) => req(`/nearby-printers/${id}`, { method: 'DELETE' }),
 
   getSettings: () => req('/settings'),

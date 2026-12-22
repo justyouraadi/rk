@@ -90,11 +90,26 @@ export default function ReportsPage() {
 
       {tab === 'invoices' && (
         <div className="ax-surface overflow-x-auto">
+          <div className="px-5 py-3 flex justify-between items-center no-print" style={{ borderBottom: '1px solid var(--color-border)' }}>
+            <span className="text-xs font-semibold ax-muted">GST Tax Invoices (Cancelled orders excluded)</span>
+            <div className="flex gap-2">
+              <button onClick={() => window.print()} className="ax-btn ax-btn-secondary py-1 text-xs">Print Invoices</button>
+              <button onClick={exportExcel} className="ax-btn ax-btn-primary py-1 text-xs">Download Excel</button>
+            </div>
+          </div>
           <table className="ax-table">
-            <thead><tr><th>Invoice #</th><th>Jobsheet</th><th>Party</th><th>Subtotal</th><th>GST</th><th>Total</th></tr></thead>
+            <thead><tr><th>Invoice #</th><th>Date</th><th>Jobsheet</th><th>Party</th><th>Subtotal</th><th>GST</th><th>Total</th></tr></thead>
             <tbody>
-              {(!data?.invoices || data.invoices.length === 0) ? <tr><td colSpan={6} className="text-center py-8 ax-muted">No invoices yet.</td></tr> : data.invoices.map((inv, i) => (
-                <tr key={i}><td className="font-mono text-xs font-semibold">{inv.invoice_number}</td><td className="font-mono text-xs">{inv.jobsheet_no}</td><td className="text-xs">{inv.party_name}</td><td>₹{inv.subtotal}</td><td>₹{inv.gst_amount}</td><td className="font-bold">₹{inv.total_amount}</td></tr>
+              {(!data?.invoices || data.invoices.length === 0) ? <tr><td colSpan={7} className="text-center py-8 ax-muted">No invoices yet.</td></tr> : data.invoices.map((inv, i) => (
+                <tr key={i}>
+                  <td className="font-mono text-xs font-semibold">{inv.invoice_number}</td>
+                  <td className="text-xs ax-muted">{inv.date ? new Date(inv.date).toLocaleDateString('en-IN') : '—'}</td>
+                  <td className="font-mono text-xs">{inv.jobsheet_no}</td>
+                  <td className="text-xs">{inv.party_name}</td>
+                  <td>₹{Number(inv.subtotal).toLocaleString('en-IN')}</td>
+                  <td>₹{Number(inv.gst_amount).toLocaleString('en-IN')}</td>
+                  <td className="font-bold">₹{Number(inv.total_amount).toLocaleString('en-IN')}</td>
+                </tr>
               ))}
             </tbody>
           </table>

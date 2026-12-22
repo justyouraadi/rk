@@ -18,10 +18,10 @@ export default function AdminDashboard() {
                     api.entities.Lead.list("-created_date", 100).catch(() => []),
                     api.entities.Order.list("-created_date", 100).catch(() => []),
                     api.entities.Quotation.list("-created_date", 100).catch(() => []),
-                    api.entities.Payment.list("-created_date", 100).catch(() => []),
-                    api.entities.Product.list("-created_date", 200).catch(() => []),
-                    api.entities.Industry.list("sort_order", 100).catch(() => []),
-                    api.entities.Category.list("sort_order", 100).catch(() => []),
+                    api.entities.Payment.list("-created_date", 500).catch(() => []),
+                    api.entities.Product.list("-created_date", 2000).catch(() => []),
+                    api.entities.Industry.list("sort_order", 200).catch(() => []),
+                    api.entities.Category.list("sort_order", 500).catch(() => []),
                 ]);
                 setData({ leads, orders, quotations, payments, products, industries, categories });
             } catch (e) { }
@@ -34,7 +34,7 @@ export default function AdminDashboard() {
     const todayOrders = data.orders.filter(o => new Date(o.created_date || o.createdAt).toDateString() === today).length;
     const pendingQuotes = data.quotations.filter(q => ["DRAFT", "SENT", "VIEWED"].includes(q.status)).length;
     const productionOrders = data.orders.filter(o => ["PRINTING", "FINISHING", "QUALITY_CHECK", "DESIGN_IN_PROGRESS"].includes(o.status || o.order_status)).length;
-    const pendingPayments = data.orders.reduce((s, o) => s + (Number(o.pending_amount) || Math.max(0, Number(o.total_amount || 0) - Number(o.paid_amount || 0))), 0);
+    const pendingPayments = data.orders.filter(o => (o.status || o.order_status) !== "CANCELLED").reduce((s, o) => s + (Number(o.pending_amount) || Math.max(0, Number(o.total_amount || 0) - Number(o.paid_amount || 0))), 0);
     const paidDate = (p) => new Date(p.paid_at || p.created_date || p.createdAt);
     const thisMonthRevenue = data.payments.filter(p => p.status === "SUCCESS" && paidDate(p).getMonth() === new Date().getMonth() && paidDate(p).getFullYear() === new Date().getFullYear()).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const totalCollectedRevenue = data.payments.filter(p => p.status === "SUCCESS").reduce((s, p) => s + (Number(p.amount) || 0), 0);

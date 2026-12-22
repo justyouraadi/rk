@@ -107,6 +107,25 @@ export default function OrdersPage() {
               <div>Privacy Packing: <strong>{selected.privacy_packing ? 'Yes' : 'No'}</strong></div>
               <div>Courier: <strong>{selected.courier_name || 'Pending'}</strong></div>
               <div>Tracking: <strong>{selected.tracking_url ? <a href={selected.tracking_url} target="_blank" rel="noreferrer" className="underline">{selected.tracking_number}</a> : (selected.tracking_number || 'Pending')}</strong></div>
+              <div className="sm:col-span-2">Delivery Address: <strong>{selected.delivery_address || '—'}</strong></div>
+              {selected.notes && <div className="sm:col-span-2">Notes: <strong>{selected.notes}</strong></div>}
+              {selected.cancel_reason && <div className="sm:col-span-2" style={{ color: 'var(--color-text-error)' }}>Cancel Reason: <strong>{selected.cancel_reason}</strong></div>}
+              {selected.design_file_url && (
+                <div className="sm:col-span-2 pt-1">
+                  <a href={selected.design_file_url} target="_blank" rel="noreferrer" className="ax-btn ax-btn-secondary py-1.5 text-xs">
+                    Download Design File ({selected.design_file_name || 'artwork'})
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--color-background-muted)' }}>
+              <div className="font-bold text-sm mb-1">GST Price Breakup</div>
+              <div className="flex justify-between"><span>Unit Rate</span><strong>₹{selected.unit_rate}</strong></div>
+              <div className="flex justify-between"><span>Subtotal</span><strong>₹{Number(selected.subtotal || 0).toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between"><span>CGST ({(selected.gst_percent || 18) / 2}%)</span><span>₹{(Number(selected.gst_amount || 0) / 2).toLocaleString('en-IN')}</span></div>
+              <div className="flex justify-between"><span>SGST ({(selected.gst_percent || 18) / 2}%)</span><span>₹{(Number(selected.gst_amount || 0) / 2).toLocaleString('en-IN')}</span></div>
+              <div className="flex justify-between text-sm font-bold pt-1 border-t" style={{ borderColor: 'var(--color-border)' }}><span>Total</span><span>₹{Number(selected.total_amount || 0).toLocaleString('en-IN')}</span></div>
             </div>
 
             <div>

@@ -65,7 +65,9 @@ export default function ShopSoftwarePage() {
                 <button className="ax-btn ax-btn-primary"><Plus className="w-4 h-4" /> Add</button>
               </form>
               <div className="grid sm:grid-cols-3 gap-3">
-                {cats.map((c) => (
+                {cats.length === 0 ? (
+                  <div className="sm:col-span-3 ax-card text-center py-8 text-xs ax-muted">No shop categories yet. Add your first category above (e.g. Visiting Cards, Banners, Binding).</div>
+                ) : cats.map((c) => (
                   <div key={c.id} className="ax-card flex justify-between items-center">
                     <span className="font-semibold text-sm">{c.name}</span>
                     <button onClick={async () => { await vendorApi.deleteShopCategory(c.id); load(); }} className="ax-btn ax-btn-ghost p-1"><Trash2 className="w-4 h-4" /></button>
@@ -77,7 +79,7 @@ export default function ShopSoftwarePage() {
 
           {tab === 'products' && (
             <div className="space-y-4">
-              <form onSubmit={async (e) => { e.preventDefault(); await vendorApi.createShopProduct(prodForm); setProdForm({ name: '', category_id: '', unit: 'pcs', rate: '', gst_percent: 18 }); load(); }} className="ax-card grid sm:grid-cols-5 gap-2">
+              <form onSubmit={async (e) => { e.preventDefault(); await vendorApi.createShopProduct(prodForm); setProdForm({ name: '', category_id: '', unit: 'pcs', rate: '', gst_percent: 18 }); load(); }} className="ax-card grid sm:grid-cols-6 gap-2">
                 <input className="ax-input" placeholder="Product Name *" required value={prodForm.name} onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })} />
                 <select className="ax-select" value={prodForm.category_id} onChange={(e) => setProdForm({ ...prodForm, category_id: e.target.value })}>
                   <option value="">No Category</option>
@@ -85,6 +87,9 @@ export default function ShopSoftwarePage() {
                 </select>
                 <input className="ax-input" placeholder="Unit (pcs/sqft)" value={prodForm.unit} onChange={(e) => setProdForm({ ...prodForm, unit: e.target.value })} />
                 <input className="ax-input" type="number" placeholder="Rate (₹) *" required value={prodForm.rate} onChange={(e) => setProdForm({ ...prodForm, rate: e.target.value })} />
+                <select className="ax-select" value={prodForm.gst_percent} onChange={(e) => setProdForm({ ...prodForm, gst_percent: Number(e.target.value) })}>
+                  {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>{g}% GST</option>)}
+                </select>
                 <button className="ax-btn ax-btn-primary"><Plus className="w-4 h-4" /> Add</button>
               </form>
               <div className="ax-surface overflow-x-auto">

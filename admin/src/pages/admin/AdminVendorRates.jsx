@@ -121,6 +121,34 @@ export default function AdminVendorRates() {
     }
   };
 
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws).map((r) => ({
+      category_name: r.Category || r.category_name || 'Printing',
+      sub_category_name: r.SubCategory || r.sub_category_name || null,
+      product_name: r.Product || r.product_name,
+      variant: r.Variant || r.variant || null,
+      size: r.Size || r.size || null,
+      gsm: r.GSM || r.gsm || null,
+      lamination: r.Lamination || r.lamination || 'None',
+      sides: r.Sides || r.sides || 'SINGLE',
+      moq: Number(r.MOQ || r.moq || 100),
+      turnaround_days: Number(r.TurnaroundDays || r.turnaround_days || 2),
+      tier: r.Tier && !String(r.Tier).startsWith('ALL') ? r.Tier : null,
+      base_price: Number(r.BasePrice || r.base_price || 0),
+      gst_percent: Number(r.GST || r.gst_percent || 18),
+    })).filter((r) => r.product_name);
+    if (rows.length > 0) {
+      await adminVendorApi.bulkImportRates(rows);
+      load();
+    }
+    e.target.value = '';
+  };
+
   const exportExcel = () => {
     const ws = XLSX.utils.json_to_sheet(rates.map((r) => ({
       Category: r.category_name,
@@ -154,7 +182,11 @@ export default function AdminVendorRates() {
             Shared base rates automatically apply tier discounts (SILVER -5%, GOLD -12%, PLATINUM -18%). Edit anytime with GST & quantity slabs.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-semibold hover:bg-muted cursor-pointer">
+            Import Excel/CSV
+            <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImport} />
+          </label>
           <button onClick={exportExcel} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-semibold hover:bg-muted">
             <Download className="w-4 h-4" /> Export Excel
           </button>

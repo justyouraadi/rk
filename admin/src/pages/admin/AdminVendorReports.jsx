@@ -8,10 +8,14 @@ export default function AdminVendorReports() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('rankings');
+  const [month, setMonth] = useState('ALL');
 
-  useEffect(() => {
-    adminVendorApi.getReports().then(setData).finally(() => setLoading(false));
-  }, []);
+  const load = (m = month) => {
+    setLoading(true);
+    adminVendorApi.getReports({ month: m }).then(setData).finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(month); }, [month]);
 
   const exportAll = () => {
     if (!data) return;
@@ -35,9 +39,17 @@ export default function AdminVendorReports() {
           <h1 className="text-2xl font-heading font-extrabold">Vendor Reports & Rankings</h1>
           <p className="text-sm text-ink-soft">Vendor sales, monthly performance, city/state rankings, ledger, GST invoices & notes.</p>
         </div>
-        <button onClick={exportAll} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rk-red text-white text-sm font-semibold">
-          <Download className="w-4 h-4" /> Export Excel
-        </button>
+        <div className="flex items-center gap-2">
+          <select className="rk-input py-2 text-sm w-40" value={month} onChange={(e) => setMonth(e.target.value)}>
+            <option value="ALL">All Months</option>
+            {(data?.available_months || []).map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+          <button onClick={exportAll} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rk-red text-white text-sm font-semibold">
+            <Download className="w-4 h-4" /> Export Excel
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">

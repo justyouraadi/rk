@@ -49,7 +49,26 @@ export default function WalletPage() {
             setError(err.message);
           }
         },
+        modal: {
+          ondismiss: async () => {
+            await vendorApi.markWalletPaymentFailed({
+              razorpay_order_id: order.razorpay_order_id,
+              reason: 'Checkout dismissed by vendor',
+            }).catch(() => {});
+            load();
+          },
+        },
         theme: { color: '#2563eb' },
+      });
+      rzp.on('payment.failed', async (resp) => {
+        const errObj = resp?.error || {};
+        await vendorApi.markWalletPaymentFailed({
+          razorpay_order_id: order.razorpay_order_id,
+          razorpay_payment_id: errObj?.metadata?.payment_id,
+          reason: errObj.description || 'Payment failed',
+        }).catch(() => {});
+        setError(errObj.description || 'Payment failed.');
+        load();
       });
       rzp.open();
     } catch (err) {
@@ -106,16 +125,29 @@ export default function WalletPage() {
         {loading ? <div className="p-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin ax-muted" /></div> : (
           <table className="ax-table">
             <thead>
-              <tr><th>TX Code</th><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th></tr>
+              <tr><th>TX Code</th><th>Date</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Razorpay ID</th><th>Status</th><th>Description</th></tr>
             </thead>
             <tbody>
-              {txs.length === 0 ? <tr><td colSpan={6} className="text-center py-8 ax-muted">No wallet transactions yet.</td></tr> : txs.map((t) => (
+              {txs.length === 0 ? <tr><td colSpan={8} className="text-center py-8 ax-muted">No wallet transactions yet.</td></tr> : txs.map((t) => (
                 <tr key={t.id}>
                   <td className="font-mono text-xs">{t.tx_code}</td>
                   <td className="text-xs ax-muted">{new Date(t.createdAt).toLocaleString()}</td>
                   <td><span className={`ax-badge ${t.type === 'DEBIT' ? 'ax-badge-red' : 'ax-badge-green'}`}>{t.type}</span></td>
                   <td className="font-semibold">₹{Number(t.amount).toLocaleString('en-IN')}</td>
                   <td className="text-xs">₹{Number(t.balance_after).toLocaleString('en-IN')}</td>
+                  <td className="font-mono text-[11px] ax-muted">
+                    {t.razorpay_payment_id || t.razorpay_order_id ? (
+                      <>
+                        {t.razorpay_order_id && <div>Ord: {t.razorpay_order_id}</div>}
+                        {t.razorpay_payment_id && <div>Pay: {t.razorpay_payment_id}</div>}
+                      </>
+                    ) : '—'}
+                  </td>
+                  <td>
+                    <span className={`ax-badge ${t.status === 'FAILED' ? 'ax-badge-red' : t.status === 'PENDING' ? 'ax-badge-yellow' : 'ax-badge-green'}`}>
+                      {t.status || 'SUCCESS'}
+                    </span>
+                  </td>
                   <td className="text-xs ax-muted">{t.description}</td>
                 </tr>
               ))}

@@ -733,6 +733,11 @@ model VendorProductRate {
   base_price        Float
   gst_percent       Float       @default(18)
   quantity_slabs    Json?
+  allowed_gsm       Json?
+  allowed_laminations Json?
+  allowed_sides     Json?
+  gsm_addons        Json?
+  lamination_addons Json?
   is_active         Boolean     @default(true)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
@@ -765,6 +770,8 @@ model VendorOrder {
   privacy_packing     Boolean          @default(false)
   design_file_url     String?          @db.Text
   design_file_name    String?
+  delivery_address    String?          @db.Text
+  cancel_reason       String?          @db.Text
   notes               String?          @db.Text
   stage               VendorOrderStage @default(PLACED)
   timeline            Json?

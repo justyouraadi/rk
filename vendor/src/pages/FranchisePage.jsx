@@ -62,6 +62,14 @@ export default function FranchisePage() {
       {msg && <div className="p-3 rounded-lg text-xs ax-badge-green">{msg}</div>}
 
       <div className="grid lg:grid-cols-2 gap-5 items-start">
+        {apps.some((a) => ['PENDING', 'UNDER_REVIEW'].includes(a.status)) ? (
+          <div className="ax-card space-y-2">
+            <h2 className="font-bold text-sm">Application Under Review</h2>
+            <p className="text-xs ax-muted">
+              You already have an active production franchise application being reviewed by our team. You cannot submit a new application until the current one is approved or rejected.
+            </p>
+          </div>
+        ) : (
         <form onSubmit={submit} className="ax-card space-y-3">
           <h2 className="font-bold text-sm">Apply for Production Franchise</h2>
           <div className="grid grid-cols-2 gap-3">
@@ -78,6 +86,7 @@ export default function FranchisePage() {
           <textarea className="ax-textarea" rows={2} placeholder="Additional Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           <button className="ax-btn ax-btn-primary w-full">Submit Application</button>
         </form>
+        )}
 
         <div className="ax-card space-y-3">
           <h2 className="font-bold text-sm">My Applications</h2>

@@ -36,7 +36,7 @@ export default function AdminCatalogue() {
                 const [industries, services, products] = await Promise.all([
                     api.entities.Industry.list("-created_date", 500),
                     api.entities.Service.list("-created_date", 500),
-                    api.entities.Product.list("-created_date", 500),
+                    api.entities.Product.list("-created_date", 2000),
                 ]);
                 const active = products.filter((p) => p.status === "ACTIVE").length;
                 const drafts = products.filter((p) => p.status === "DRAFT").length;
