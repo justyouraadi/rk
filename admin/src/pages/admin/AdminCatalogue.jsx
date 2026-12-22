@@ -70,7 +70,7 @@ export default function AdminCatalogue() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <StatCard icon={FileEdit} label="Draft Products" value={drafts} tone="amber" to="/admin/products" />
-                <StatCard icon={ImageOff} label="Without Images" value={noImage} tone="amber" to="/admin/products" />
+                <StatCard icon={ImageOff} label="Missing Image URL" value={noImage} tone="amber" to="/admin/products" />
                 <StatCard icon={SearchX} label="Without SEO" value={noSEO} tone="amber" to="/admin/products" />
                 <StatCard icon={Link2Off} label="Without Industry" value={noIndustry} tone="amber" to="/admin/products" />
             </div>
@@ -114,6 +114,9 @@ export default function AdminCatalogue() {
                         <p className="text-xs text-ink-soft mt-1.5">
                             {products.length - incomplete} of {products.length} products fully complete
                             {incomplete > 0 && <span className="text-amber-600 font-semibold"> · {incomplete} need attention</span>}
+                        </p>
+                        <p className="text-[11px] text-ink-soft mt-1">
+                            Note: "Missing Image URL" checks each product&apos;s <code className="text-[10px]">image_url</code> field (including external CDN URLs), which is counted separately from locally uploaded files in the Media Library.
                         </p>
                     </div>
                 </div>

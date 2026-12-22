@@ -66,7 +66,7 @@ export default function OrdersPage() {
                 <tr><td colSpan={6} className="text-center py-10 ax-muted">No matching orders found.</td></tr>
               ) : orders.map((o) => (
                 <tr key={o.id}>
-                  <td className="font-mono font-semibold text-xs">{o.jobsheet_no}<div className="text-[10px] ax-muted">{new Date(o.createdAt).toLocaleDateString()}</div></td>
+                  <td className="font-mono font-semibold text-xs">{o.jobsheet_no}<div className="text-[10px] ax-muted">{new Date(o.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</div></td>
                   <td><div className="font-semibold text-xs">{o.product_name} × {o.quantity}</div><div className="text-[11px] ax-muted">{o.party_name}</div></td>
                   <td className="text-xs ax-muted">{o.paper_gsm} · {o.lamination} · {o.sides}</td>
                   <td className="font-semibold">₹{Number(o.total_amount).toLocaleString('en-IN')}</td>
@@ -107,16 +107,21 @@ export default function OrdersPage() {
               <div>Privacy Packing: <strong>{selected.privacy_packing ? 'Yes' : 'No'}</strong></div>
               <div>Courier: <strong>{selected.courier_name || 'Pending'}</strong></div>
               <div>Tracking: <strong>{selected.tracking_url ? <a href={selected.tracking_url} target="_blank" rel="noreferrer" className="underline">{selected.tracking_number}</a> : (selected.tracking_number || 'Pending')}</strong></div>
-              <div className="sm:col-span-2">Delivery Address: <strong>{selected.delivery_address || '—'}</strong></div>
-              {selected.notes && <div className="sm:col-span-2">Notes: <strong>{selected.notes}</strong></div>}
+              <div className="sm:col-span-2">Delivery Address: <strong>{selected.delivery_address || 'Not provided'}</strong></div>
+              <div className="sm:col-span-2">Notes: <strong>{selected.notes || 'No special notes'}</strong></div>
               {selected.cancel_reason && <div className="sm:col-span-2" style={{ color: 'var(--color-text-error)' }}>Cancel Reason: <strong>{selected.cancel_reason}</strong></div>}
-              {selected.design_file_url && (
-                <div className="sm:col-span-2 pt-1">
-                  <a href={selected.design_file_url} target="_blank" rel="noreferrer" className="ax-btn ax-btn-secondary py-1.5 text-xs">
-                    Download Design File ({selected.design_file_name || 'artwork'})
-                  </a>
-                </div>
-              )}
+              <div className="sm:col-span-2 pt-1">
+                <div className="mb-1 text-[11px] ax-muted">Design File / Artwork</div>
+                {selected.design_file_url ? (
+                  <div className="flex flex-wrap gap-2">
+                    <a href={selected.design_file_url} target="_blank" rel="noreferrer" className="ax-btn ax-btn-secondary py-1.5 text-xs">
+                      View / Download Design File ({selected.design_file_name || 'artwork'})
+                    </a>
+                  </div>
+                ) : (
+                  <span className="text-xs ax-muted italic">No design file attached to this order.</span>
+                )}
+              </div>
             </div>
 
             <div className="p-4 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--color-background-muted)' }}>

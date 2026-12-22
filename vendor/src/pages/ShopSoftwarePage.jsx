@@ -112,23 +112,30 @@ export default function ShopSoftwarePage() {
                 <div className="ax-card"><div className="text-xs ax-muted">Pending Orders</div><div className="text-2xl font-bold">{orders.filter((o) => o.status === 'PENDING').length}</div></div>
                 <div className="ax-card"><div className="text-xs ax-muted">Total Jobsheets</div><div className="text-2xl font-bold">{orders.length}</div></div>
               </div>
-              <form onSubmit={async (e) => { e.preventDefault(); await vendorApi.createShopOrder({ customer_name: ordForm.customer_name, customer_phone: ordForm.customer_phone, items: [{ name: ordForm.item_name, qty: Number(ordForm.qty), rate: Number(ordForm.rate), gst_percent: Number(ordForm.gst_percent) }] }); setOrdForm({ customer_name: '', customer_phone: '', item_name: '', qty: 1, rate: '', gst_percent: 18 }); load(); }} className="ax-card grid sm:grid-cols-6 gap-2">
+              <form onSubmit={async (e) => { e.preventDefault(); await vendorApi.createShopOrder({ customer_name: ordForm.customer_name, customer_phone: ordForm.customer_phone, items: [{ name: ordForm.item_name, qty: Number(ordForm.qty), rate: Number(ordForm.rate), gst_percent: Number(ordForm.gst_percent) }] }); setOrdForm({ customer_name: '', customer_phone: '', item_name: '', qty: 1, rate: '', gst_percent: 18 }); load(); }} className="ax-card grid sm:grid-cols-7 gap-2">
                 <input className="ax-input" placeholder="Customer Name *" required value={ordForm.customer_name} onChange={(e) => setOrdForm({ ...ordForm, customer_name: e.target.value })} />
                 <input className="ax-input" placeholder="Phone" value={ordForm.customer_phone} onChange={(e) => setOrdForm({ ...ordForm, customer_phone: e.target.value })} />
                 <input className="ax-input" placeholder="Item *" required value={ordForm.item_name} onChange={(e) => setOrdForm({ ...ordForm, item_name: e.target.value })} />
                 <input className="ax-input" type="number" placeholder="Qty" value={ordForm.qty} onChange={(e) => setOrdForm({ ...ordForm, qty: e.target.value })} />
                 <input className="ax-input" type="number" placeholder="Rate ₹ *" required value={ordForm.rate} onChange={(e) => setOrdForm({ ...ordForm, rate: e.target.value })} />
+                <select className="ax-select" value={ordForm.gst_percent} onChange={(e) => setOrdForm({ ...ordForm, gst_percent: Number(e.target.value) })}>
+                  {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>{g}% GST</option>)}
+                </select>
                 <button className="ax-btn ax-btn-primary">Add Order</button>
               </form>
               <div className="ax-surface overflow-x-auto">
                 <table className="ax-table">
-                  <thead><tr><th>Jobsheet</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead>
+                  <thead><tr><th>Jobsheet</th><th>Customer</th><th>Subtotal</th><th>GST</th><th>Total</th><th>Status</th></tr></thead>
                   <tbody>
-                    {orders.map((o) => (
+                    {orders.length === 0 ? (
+                      <tr><td colSpan={6} className="text-center py-8 ax-muted text-xs">No shop orders yet. Add your first customer order above.</td></tr>
+                    ) : orders.map((o) => (
                       <tr key={o.id}>
                         <td className="font-mono text-xs">{o.jobsheet_no}</td>
-                        <td className="text-xs"><strong>{o.customer_name}</strong> · {o.customer_phone}</td>
-                        <td className="font-bold">₹{o.total_amount}</td>
+                        <td className="text-xs"><strong>{o.customer_name}</strong> · {o.customer_phone || '—'}</td>
+                        <td className="text-xs">₹{Number(o.subtotal || 0).toLocaleString('en-IN')}</td>
+                        <td className="text-xs ax-muted">₹{Number(o.gst_amount || 0).toLocaleString('en-IN')}</td>
+                        <td className="font-bold">₹{Number(o.total_amount || 0).toLocaleString('en-IN')}</td>
                         <td>
                           <select className="ax-select py-1 text-xs w-36" value={o.status} onChange={async (e) => { await vendorApi.updateShopOrderStatus(o.id, e.target.value); load(); }}>
                             {['PENDING', 'IN_PROGRESS', 'READY', 'COMPLETED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
@@ -149,7 +156,7 @@ export default function ShopSoftwarePage() {
                 <input className="ax-input" placeholder="Business Name" value={invForm.invoice_business_name} onChange={(e) => setInvForm({ ...invForm, invoice_business_name: e.target.value })} />
                 <div className="grid grid-cols-2 gap-2">
                   <input className="ax-input" placeholder="Invoice Prefix" value={invForm.invoice_prefix} onChange={(e) => setInvForm({ ...invForm, invoice_prefix: e.target.value })} />
-                  <input className="ax-input" placeholder="GST Number" value={invForm.invoice_gst} onChange={(e) => setInvForm({ ...invForm, invoice_gst: e.target.value })} />
+                  <input className="ax-input" placeholder="GSTIN (e.g. 08ABCDE1234F1Z5)" value={invForm.invoice_gst} onChange={(e) => setInvForm({ ...invForm, invoice_gst: e.target.value })} />
                 </div>
                 <textarea className="ax-textarea" rows={2} placeholder="Invoice Address" value={invForm.invoice_address} onChange={(e) => setInvForm({ ...invForm, invoice_address: e.target.value })} />
                 <input className="ax-input" placeholder="Footer Note" value={invForm.invoice_footer} onChange={(e) => setInvForm({ ...invForm, invoice_footer: e.target.value })} />

@@ -32,7 +32,15 @@ class AdminVendorService {
     }
     const vendors = await prisma.vendor.findMany({
       where,
-      include: { _count: { select: { orders: true, staff: true, complaints: true } } },
+      include: {
+        _count: {
+          select: {
+            orders: { where: { stage: { not: "CANCELLED" } } },
+            staff: true,
+            complaints: true,
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
     return vendors.map(sanitizeVendor);
@@ -156,19 +164,19 @@ class AdminVendorService {
     const order = await prisma.vendorOrder.findUnique({ where: { id } });
     if (!order) throw new AppError("Vendor order not found", StatusCodes.NOT_FOUND);
 
-    // Enforce valid order stage sequence
+    // Enforce strict step-by-step order stage sequence
     const ALLOWED_TRANSITIONS = {
-      PLACED: ["FILE_CHECK", "DESIGN_APPROVAL", "PRINTING", "CANCELLED"],
-      FILE_CHECK: ["DESIGN_APPROVAL", "PRINTING", "CANCELLED"],
+      PLACED: ["FILE_CHECK", "CANCELLED"],
+      FILE_CHECK: ["DESIGN_APPROVAL", "CANCELLED"],
       DESIGN_APPROVAL: ["PRINTING", "CANCELLED"],
-      PRINTING: ["LAMINATION", "CUTTING", "PACKING", "READY", "CANCELLED", "REPRINT"],
-      LAMINATION: ["CUTTING", "PACKING", "READY", "CANCELLED", "REPRINT"],
-      CUTTING: ["PACKING", "READY", "CANCELLED", "REPRINT"],
-      PACKING: ["READY", "DISPATCHED", "CANCELLED", "REPRINT"],
-      READY: ["DISPATCHED", "DELIVERED", "CANCELLED", "REPRINT"],
+      PRINTING: ["LAMINATION", "CUTTING", "CANCELLED", "REPRINT"],
+      LAMINATION: ["CUTTING", "CANCELLED", "REPRINT"],
+      CUTTING: ["PACKING", "CANCELLED", "REPRINT"],
+      PACKING: ["READY", "CANCELLED", "REPRINT"],
+      READY: ["DISPATCHED", "CANCELLED", "REPRINT"],
       DISPATCHED: ["DELIVERED", "REPRINT"],
       DELIVERED: ["REPRINT"],
-      REPRINT: ["FILE_CHECK", "PRINTING", "LAMINATION", "CUTTING", "PACKING", "READY", "DISPATCHED", "DELIVERED", "CANCELLED"],
+      REPRINT: ["FILE_CHECK", "CANCELLED"],
       CANCELLED: [],
     };
 

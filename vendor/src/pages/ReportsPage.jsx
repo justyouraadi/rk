@@ -13,6 +13,48 @@ export default function ReportsPage() {
     vendorApi.getReports().then(setData).finally(() => setLoading(false));
   }, []);
 
+  const formatIST = (d) => d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
+
+  const printSingleInvoice = (inv) => {
+    const win = window.open('', '_blank', 'width=800,height=700');
+    if (!win) return;
+    const cgst = (Number(inv.gst_amount || 0) / 2).toFixed(2);
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Invoice ${inv.invoice_number}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 32px; color: #111; }
+            h1 { margin: 0 0 4px; color: #2563eb; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 13px; }
+            th { background: #f3f4f6; }
+            .right { text-align: right; }
+            .total { font-weight: bold; font-size: 15px; }
+          </style>
+        </head>
+        <body>
+          <h1>RK Printers — Tax Invoice</h1>
+          <p><strong>Invoice #:</strong> ${inv.invoice_number} &nbsp;|&nbsp; <strong>Date:</strong> ${formatIST(inv.date)}</p>
+          <p><strong>Jobsheet #:</strong> ${inv.jobsheet_no} &nbsp;|&nbsp; <strong>Party:</strong> ${inv.party_name || '—'}</p>
+          <table>
+            <thead><tr><th>Description</th><th class="right">Amount (₹)</th></tr></thead>
+            <tbody>
+              <tr><td>Printing Jobsheet ${inv.jobsheet_no} (Taxable Value)</td><td class="right">${Number(inv.subtotal || 0).toLocaleString('en-IN')}</td></tr>
+              <tr><td>CGST</td><td class="right">${Number(cgst).toLocaleString('en-IN')}</td></tr>
+              <tr><td>SGST</td><td class="right">${Number(cgst).toLocaleString('en-IN')}</td></tr>
+              <tr class="total"><td>Total Invoice Value</td><td class="right">₹${Number(inv.total_amount || 0).toLocaleString('en-IN')}</td></tr>
+            </tbody>
+          </table>
+          <p style="margin-top:24px;font-size:12px;color:#666;">This is a computer-generated GST tax invoice.</p>
+          <script>window.onload = () => window.print();</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+
   const exportExcel = () => {
     if (!data) return;
     const wb = XLSX.utils.book_new();
@@ -98,17 +140,22 @@ export default function ReportsPage() {
             </div>
           </div>
           <table className="ax-table">
-            <thead><tr><th>Invoice #</th><th>Date</th><th>Jobsheet</th><th>Party</th><th>Subtotal</th><th>GST</th><th>Total</th></tr></thead>
+            <thead><tr><th>Invoice #</th><th>Date</th><th>Jobsheet</th><th>Party</th><th>Subtotal</th><th>GST</th><th>Total</th><th className="text-right no-print">Download</th></tr></thead>
             <tbody>
-              {(!data?.invoices || data.invoices.length === 0) ? <tr><td colSpan={7} className="text-center py-8 ax-muted">No invoices yet.</td></tr> : data.invoices.map((inv, i) => (
+              {(!data?.invoices || data.invoices.length === 0) ? <tr><td colSpan={8} className="text-center py-8 ax-muted">No invoices yet.</td></tr> : data.invoices.map((inv, i) => (
                 <tr key={i}>
                   <td className="font-mono text-xs font-semibold">{inv.invoice_number}</td>
-                  <td className="text-xs ax-muted">{inv.date ? new Date(inv.date).toLocaleDateString('en-IN') : '—'}</td>
+                  <td className="text-xs ax-muted">{formatIST(inv.date)}</td>
                   <td className="font-mono text-xs">{inv.jobsheet_no}</td>
                   <td className="text-xs">{inv.party_name}</td>
                   <td>₹{Number(inv.subtotal).toLocaleString('en-IN')}</td>
                   <td>₹{Number(inv.gst_amount).toLocaleString('en-IN')}</td>
                   <td className="font-bold">₹{Number(inv.total_amount).toLocaleString('en-IN')}</td>
+                  <td className="text-right no-print">
+                    <button onClick={() => printSingleInvoice(inv)} className="ax-btn ax-btn-secondary py-1 px-2.5 text-xs">
+                      <Download className="w-3.5 h-3.5" /> PDF / Print
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

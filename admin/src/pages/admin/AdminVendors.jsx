@@ -19,6 +19,7 @@ export default function AdminVendors() {
   const [editMode, setEditMode] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [detailLoading, setDetailLoading] = useState(false);
+  const [confirmModal, setConfirmModal] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -50,11 +51,26 @@ export default function AdminVendors() {
     } finally { setDetailLoading(false); }
   };
 
-  const updateVendor = async (id, patch, confirmMessage) => {
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
+  const executeUpdate = async (id, patch) => {
     await adminVendorApi.updateVendor(id, patch);
     await load();
     if (selected?.id === id) openDetail(id, false);
+  };
+
+  const updateVendor = (id, patch, confirmMessage, danger = false) => {
+    if (confirmMessage) {
+      setConfirmModal({
+        title: 'Confirm Vendor Update',
+        message: confirmMessage,
+        danger,
+        onConfirm: async () => {
+          setConfirmModal(null);
+          await executeUpdate(id, patch);
+        },
+      });
+      return;
+    }
+    executeUpdate(id, patch);
   };
 
   const saveEdit = async (e) => {
@@ -151,7 +167,7 @@ export default function AdminVendors() {
                         </>
                       )}
                       {v.status === 'ACTIVE' && (
-                        <button onClick={() => updateVendor(v.id, { status: 'SUSPENDED' }, `Suspend vendor "${v.business_name}"? They will not be able to log in or place orders.`)} className="p-1.5 rounded bg-amber-50 text-amber-700 hover:bg-amber-100" title="Suspend">
+                        <button onClick={() => updateVendor(v.id, { status: 'SUSPENDED' }, `Suspend vendor "${v.business_name}"? They will not be able to log in or place orders.`, true)} className="p-1.5 rounded bg-amber-50 text-amber-700 hover:bg-amber-100" title="Suspend">
                           <ShieldAlert className="w-4 h-4" />
                         </button>
                       )}
@@ -238,6 +254,27 @@ export default function AdminVendors() {
                 </>
               )
             )}
+          </div>
+        </div>
+      )}
+
+      {confirmModal && (
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <h3 className="font-heading font-bold text-lg text-ink">{confirmModal.title}</h3>
+            <p className="text-sm text-ink-soft">{confirmModal.message}</p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setConfirmModal(null)} className="px-4 py-2 border rounded-lg text-sm font-semibold hover:bg-muted">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmModal.onConfirm}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold text-white ${confirmModal.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-rk-red hover:bg-red-700'}`}
+              >
+                Confirm
+              </button>
+            </div>
           </div>
         </div>
       )}

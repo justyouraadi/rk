@@ -127,13 +127,24 @@ export default function SupportPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {(resources.videos || []).map((v) => (
                 <div key={v.id} className="ax-card space-y-2">
-                  <div className="aspect-video rounded-lg flex items-center justify-center" style={{ background: 'var(--color-background-muted)' }}>
-                    <Video className="w-10 h-10 ax-muted" />
+                  <div className="relative aspect-video rounded-lg overflow-hidden flex items-center justify-center" style={{ background: 'var(--color-background-muted)' }}>
+                    {v.thumbnail_url ? (
+                      <>
+                        <img src={v.thumbnail_url} alt={v.title} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                          <div className="w-11 h-11 rounded-full bg-white/90 flex items-center justify-center shadow-md">
+                            <Video className="w-5 h-5" style={{ color: 'var(--color-accent)' }} />
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <Video className="w-10 h-10 ax-muted" />
+                    )}
                   </div>
                   <div className="text-xs ax-badge">{v.category} · {v.duration}</div>
                   <div className="font-bold text-sm">{v.title}</div>
                   <p className="text-xs ax-muted">{v.description}</p>
-                  <a href={v.video_url} target="_blank" rel="noreferrer" className="ax-btn ax-btn-secondary w-full text-xs">Watch Video</a>
+                  <a href={v.video_url} target="_blank" rel="noreferrer" className="ax-btn ax-btn-secondary w-full text-xs">Open Tutorial</a>
                 </div>
               ))}
             </div>

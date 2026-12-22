@@ -164,7 +164,7 @@ export default function AdminVendorReports() {
                 <tr key={i}>
                   <td className="p-3 font-mono text-xs font-semibold">{inv.invoice_number}</td>
                   <td className="p-3 font-mono text-xs">{inv.jobsheet_no}</td>
-                  <td className="p-3 text-xs text-ink-soft">{new Date(inv.date).toLocaleDateString('en-IN')}</td>
+                  <td className="p-3 text-xs text-ink-soft">{inv.date ? new Date(inv.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
                   <td className="p-3 text-xs">{inv.party_name}</td>
                   <td className="p-3">₹{Number(inv.subtotal).toLocaleString('en-IN')}</td>
                   <td className="p-3">₹{Number(inv.gst_amount).toLocaleString('en-IN')}</td>
@@ -188,7 +188,7 @@ export default function AdminVendorReports() {
               ) : data.notes.map((n) => (
                 <tr key={n.id}>
                   <td className="p-3 font-mono text-xs">{n.note_number}</td>
-                  <td className="p-3 text-xs text-ink-soft">{new Date(n.createdAt).toLocaleDateString('en-IN')}</td>
+                  <td className="p-3 text-xs text-ink-soft">{n.createdAt ? new Date(n.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
                   <td className="p-3 text-xs font-bold">{n.type}</td>
                   <td className="p-3 font-bold">₹{Number(n.amount).toLocaleString('en-IN')}</td>
                   <td className="p-3">₹{Number(n.gst_amount).toLocaleString('en-IN')}</td>

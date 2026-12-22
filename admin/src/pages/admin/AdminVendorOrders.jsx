@@ -5,17 +5,17 @@ import { Loader2, RefreshCw, ExternalLink, X } from 'lucide-react';
 const STAGES = ['PLACED', 'FILE_CHECK', 'DESIGN_APPROVAL', 'PRINTING', 'LAMINATION', 'CUTTING', 'PACKING', 'READY', 'DISPATCHED', 'DELIVERED', 'CANCELLED', 'REPRINT'];
 
 const ALLOWED_TRANSITIONS = {
-  PLACED: ['FILE_CHECK', 'DESIGN_APPROVAL', 'PRINTING', 'CANCELLED'],
-  FILE_CHECK: ['DESIGN_APPROVAL', 'PRINTING', 'CANCELLED'],
+  PLACED: ['FILE_CHECK', 'CANCELLED'],
+  FILE_CHECK: ['DESIGN_APPROVAL', 'CANCELLED'],
   DESIGN_APPROVAL: ['PRINTING', 'CANCELLED'],
-  PRINTING: ['LAMINATION', 'CUTTING', 'PACKING', 'READY', 'CANCELLED', 'REPRINT'],
-  LAMINATION: ['CUTTING', 'PACKING', 'READY', 'CANCELLED', 'REPRINT'],
-  CUTTING: ['PACKING', 'READY', 'CANCELLED', 'REPRINT'],
-  PACKING: ['READY', 'DISPATCHED', 'CANCELLED', 'REPRINT'],
-  READY: ['DISPATCHED', 'DELIVERED', 'CANCELLED', 'REPRINT'],
+  PRINTING: ['LAMINATION', 'CUTTING', 'CANCELLED', 'REPRINT'],
+  LAMINATION: ['CUTTING', 'CANCELLED', 'REPRINT'],
+  CUTTING: ['PACKING', 'CANCELLED', 'REPRINT'],
+  PACKING: ['READY', 'CANCELLED', 'REPRINT'],
+  READY: ['DISPATCHED', 'CANCELLED', 'REPRINT'],
   DISPATCHED: ['DELIVERED', 'REPRINT'],
   DELIVERED: ['REPRINT'],
-  REPRINT: ['FILE_CHECK', 'PRINTING', 'LAMINATION', 'CUTTING', 'PACKING', 'READY', 'DISPATCHED', 'DELIVERED', 'CANCELLED'],
+  REPRINT: ['FILE_CHECK', 'CANCELLED'],
   CANCELLED: [],
 };
 
@@ -126,16 +126,21 @@ export default function AdminVendorOrders() {
 
             {error && <div className="p-2.5 rounded-lg bg-red-50 text-red-700 text-xs">{error}</div>}
 
-            <div className="bg-muted/30 rounded-xl p-3 text-xs space-y-1">
+            <div className="bg-muted/30 rounded-xl p-3 text-xs space-y-1.5">
               <div><strong>{active.product_name}</strong> × {active.quantity} ({active.paper_gsm} · {active.lamination} · {active.sides})</div>
-              <div>Delivery: <strong>{active.delivery_address || '—'}</strong></div>
-              {active.notes && <div>Notes: <strong>{active.notes}</strong></div>}
+              <div>Delivery: <strong>{active.delivery_address || 'Not provided'}</strong></div>
+              <div>Notes: <strong>{active.notes || 'No special notes'}</strong></div>
               <div>GST Breakup: Subtotal ₹{Number(active.subtotal || 0).toLocaleString('en-IN')} + GST ({active.gst_percent}%) ₹{Number(active.gst_amount || 0).toLocaleString('en-IN')} = <strong>₹{Number(active.total_amount || 0).toLocaleString('en-IN')}</strong></div>
-              {active.design_file_url && (
-                <a href={active.design_file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-rk-red font-semibold hover:underline pt-1">
-                  <ExternalLink className="w-3.5 h-3.5" /> Open Design File ({active.design_file_name || 'artwork'})
-                </a>
-              )}
+              <div className="pt-1 border-t border-black/10">
+                <span className="text-ink-soft mr-1">Design File:</span>
+                {active.design_file_url ? (
+                  <a href={active.design_file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-rk-red font-semibold hover:underline">
+                    <ExternalLink className="w-3.5 h-3.5" /> View / Download ({active.design_file_name || 'artwork'})
+                  </a>
+                ) : (
+                  <span className="text-ink-soft italic">No design file attached</span>
+                )}
+              </div>
             </div>
 
             <div>
