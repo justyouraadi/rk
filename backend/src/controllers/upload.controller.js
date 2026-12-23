@@ -17,7 +17,7 @@ class UploadController {
         publicId,
       });
 
-      SuccessResponse.message = "File uploaded to Cloudinary successfully";
+      SuccessResponse.message = "File uploaded successfully";
       SuccessResponse.data = response;
       return res.status(StatusCodes.CREATED).json(SuccessResponse);
     } catch (error) {
@@ -41,7 +41,7 @@ class UploadController {
         resourceType,
       });
 
-      SuccessResponse.message = "Files uploaded to Cloudinary successfully";
+      SuccessResponse.message = "Files uploaded successfully";
       SuccessResponse.data = response;
       return res.status(StatusCodes.CREATED).json(SuccessResponse);
     } catch (error) {
@@ -63,7 +63,7 @@ class UploadController {
         resourceType,
       });
 
-      SuccessResponse.message = "File deleted from Cloudinary successfully";
+      SuccessResponse.message = "File deleted successfully";
       SuccessResponse.data = response;
       return res.status(StatusCodes.OK).json(SuccessResponse);
     } catch (error) {

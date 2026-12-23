@@ -2,7 +2,7 @@ import multer from "multer";
 import { StatusCodes } from "http-status-codes";
 import { ErrorResponse } from "../utils/index.js";
 
-// Memory storage keeps files in memory as Buffers so they can be streamed directly to Cloudinary
+// Memory storage keeps files in memory as Buffers before writing them to root_dir/assets/
 const storage = multer.memoryStorage();
 
 // 50MB maximum file size limit

@@ -19,7 +19,7 @@ export default function AdminOffers() {
             { key: "valid_from", label: "Valid From" },
             { key: "valid_until", label: "Valid Until" },
             { key: "cta_text", label: "CTA Text" },
-            { key: "image_url", label: "Image URL" },
+            { key: "image_url", label: "Upload Image", type: "image" },
             { key: "is_active", label: "Active", type: "boolean" },
         ],
         defaults: { is_active: true, cta_text: "Get a Quote", starting_price: 0 },

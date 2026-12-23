@@ -10,7 +10,7 @@ router.post("/single", uploadSingleFile("file"), UploadController.uploadSingle);
 // Upload multiple files (up to 10 files)
 router.post("/multiple", uploadMultipleFiles("files", 10), UploadController.uploadMultiple);
 
-// Delete an asset from Cloudinary by publicId
+// Delete an uploaded asset from root_dir/assets/ by publicId
 router.delete("/", UploadController.deleteFile);
 
 export default router;

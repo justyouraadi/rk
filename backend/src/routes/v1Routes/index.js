@@ -31,7 +31,7 @@ router.use("/admin/vendor-management", adminVendorRoutes);
 router.use("/admin", adminRoutes);
 router.use("/vendor", vendorRoutes);
 
-// File & Media Uploads via Cloudinary
+// File & Media Uploads (local root_dir/assets/)
 router.use("/uploads", uploadRoutes);
 router.use("/upload", uploadRoutes);
 

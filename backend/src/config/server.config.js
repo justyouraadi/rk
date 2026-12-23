@@ -13,9 +13,6 @@ export default {
     SECRET: process.env.SECRET,
     EXPIRY: process.env.EXPIRY,
   },
-  Cloudinary: {
-    URL: process.env.CLOUDINARY_URL,
-  },
   SMTP: {
     HOST: process.env.SMTP_HOST || "rkprinter.in",
     PORT: Number(process.env.SMTP_PORT) || 465,
