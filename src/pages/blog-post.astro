@@ -1,0 +1,12 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BlogDetail from '../views/BlogDetail.jsx';
+import { BRAND } from '../lib/brand';
+---
+
+<Layout
+  title={`Article | ${BRAND.name} Blog`}
+  description="Printing guides, tips, and branding insights from RK Printers."
+>
+  <BlogDetail client:load />
+</Layout>

@@ -7,7 +7,7 @@ import { vendorApi } from '@/api/vendorApi';
 import { ArrowRight, Sun, Moon } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login, register, theme, toggleTheme } = useVendorAuth();
+  const { login, theme, toggleTheme } = useVendorAuth();
   const nav = useNavigate();
   const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
@@ -18,36 +18,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [reg, setReg] = useState({
-    business_name: '', owner_name: '', email: '', phone: '', password: '', confirm_password: '',
-    gst_number: '', city: '', state: '', pincode: '', address: '', accepted_terms: false,
-  });
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError(''); setLoading(true);
     try { await login(email, password); nav('/'); }
-    catch (err) { setError(err.message); }
-    finally { setLoading(false); }
-  };
-
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setError('');
-    if (reg.password !== reg.confirm_password) {
-      setError('Passwords do not match.');
-      return;
-    }
-    if (reg.password.length < 8 || !/[A-Za-z]/.test(reg.password) || !/\d/.test(reg.password)) {
-      setError('Password must be at least 8 characters with letters and numbers.');
-      return;
-    }
-    if (!reg.accepted_terms) {
-      setError('Please accept the Terms & Conditions to register.');
-      return;
-    }
-    setLoading(true);
-    try { await register(reg); nav('/'); }
     catch (err) { setError(err.message); }
     finally { setLoading(false); }
   };
@@ -95,25 +70,8 @@ export default function LoginPage() {
               </div>
               <div>
                 <h1 className="text-lg font-bold leading-tight">RK Printers Vendor Panel</h1>
-                <p className="text-xs ax-muted">Powered by Meta Astryx Components</p>
+                <p className="text-xs ax-muted">Trade Partner Sign In</p>
               </div>
-            </div>
-
-            <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'var(--color-background-muted)' }}>
-              {['login', 'register'].map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => { setMode(t); setError(''); setMsg(''); }}
-                  className="flex-1 py-2 text-xs font-semibold rounded-lg transition-colors"
-                  style={{
-                    background: mode === t ? 'var(--color-background-surface)' : 'transparent',
-                    color: mode === t ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-                  }}
-                >
-                  {t === 'login' ? 'Sign In' : 'Vendor Registration'}
-                </button>
-              ))}
             </div>
 
             {error && <Banner status="error" title={error} />}
@@ -131,38 +89,9 @@ export default function LoginPage() {
                   </div>
                 </div>
                 <Button type="submit" label="Sign In" variant="primary" width="100%" isLoading={loading} endContent={<ArrowRight className="w-4 h-4" />} />
-                <p className="text-[11px] ax-muted text-center">Supports both Vendor Owner & Staff logins.</p>
-              </form>
-            )}
-
-            {mode === 'register' && (
-              <form onSubmit={handleRegister} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <TextInput label="Business Name" isRequired value={reg.business_name} onChange={(v) => setReg({ ...reg, business_name: v })} />
-                  <TextInput label="Owner Name" isRequired value={reg.owner_name} onChange={(v) => setReg({ ...reg, owner_name: v })} />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <TextInput label="Email" type="email" isRequired value={reg.email} onChange={(v) => setReg({ ...reg, email: v })} />
-                  <TextInput label="Phone" type="tel" isRequired value={reg.phone} onChange={(v) => setReg({ ...reg, phone: v })} />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <PasswordInput label="Password" isRequired value={reg.password} onChange={(v) => setReg({ ...reg, password: v })} />
-                  <PasswordInput label="Confirm Password" isRequired value={reg.confirm_password} onChange={(v) => setReg({ ...reg, confirm_password: v })} />
-                </div>
-                <TextInput label="GST Number (Optional)" value={reg.gst_number} onChange={(v) => setReg({ ...reg, gst_number: v })} placeholder="e.g. 08ABCDE1234F1Z5" />
-                <div className="grid grid-cols-3 gap-2">
-                  <TextInput label="City" value={reg.city} onChange={(v) => setReg({ ...reg, city: v })} />
-                  <TextInput label="State" value={reg.state} onChange={(v) => setReg({ ...reg, state: v })} />
-                  <TextInput label="Pincode" value={reg.pincode} onChange={(v) => setReg({ ...reg, pincode: v })} />
-                </div>
-                <label className="flex items-start gap-2 text-xs ax-muted cursor-pointer pt-1">
-                  <input type="checkbox" className="mt-0.5" checked={reg.accepted_terms} onChange={(e) => setReg({ ...reg, accepted_terms: e.target.checked })} />
-                  <span>I agree to the RK Printers Vendor Terms & Conditions and trade policies.</span>
-                </label>
-                <p className="text-[11px] ax-muted p-2.5 rounded-lg" style={{ background: 'var(--color-background-muted)' }}>
-                  Note: New vendor accounts require Admin approval before placing trade orders.
+                <p className="text-[11px] ax-muted text-center">
+                  Supports both Vendor Owner & Staff logins. Vendor accounts are created by RK Printers Admin after KYC verification.
                 </p>
-                <Button type="submit" label="Create Vendor Account" variant="primary" width="100%" isLoading={loading} />
               </form>
             )}
 

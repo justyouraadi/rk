@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "@/api/apiClient";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, X, ChevronRight, CheckCircle2, AlertCircle, Clock, ShieldCheck, Filter } from "lucide-react";
+import { Search, X, ChevronRight, CheckCircle2, AlertCircle, Clock, ShieldCheck, Filter, Plus, Trash2, Loader2 } from "lucide-react";
 import { ORDER_STATUSES, formatINR } from "@/lib/brand";
 
 function isOrderApproved(order) {
@@ -20,6 +20,121 @@ export default function AdminOrders() {
     const [approving, setApproving] = useState(false);
     const [approvalNotes, setApprovalNotes] = useState("");
     const [nextStatusChoice, setNextStatusChoice] = useState("DESIGN_APPROVAL");
+    const [showManual, setShowManual] = useState(false);
+    const [catalogProducts, setCatalogProducts] = useState([]);
+    const [manualSaving, setManualSaving] = useState(false);
+    const [manualForm, setManualForm] = useState({
+        customer_name: "",
+        customer_phone: "",
+        customer_email: "",
+        shipping_address: "",
+        gst_percent: 18,
+        discount: 0,
+        paid_amount: 0,
+        payment_method: "CASH",
+        transaction_ref: "",
+        order_status: "PRINTING",
+        notes: "",
+        items: [{ product_id: "", name: "", qty: 1, rate: "" }],
+    });
+
+    const resetManualForm = () => setManualForm({
+        customer_name: "",
+        customer_phone: "",
+        customer_email: "",
+        shipping_address: "",
+        gst_percent: 18,
+        discount: 0,
+        paid_amount: 0,
+        payment_method: "CASH",
+        transaction_ref: "",
+        order_status: "PRINTING",
+        notes: "",
+        items: [{ product_id: "", name: "", qty: 1, rate: "" }],
+    });
+
+    const manualSubtotal = manualForm.items.reduce(
+        (sum, it) => sum + (Number(it.qty || 0) * Number(it.rate || 0)),
+        0
+    );
+    const manualDiscount = Math.min(Number(manualForm.discount || 0), manualSubtotal);
+    const manualTaxable = Math.max(0, manualSubtotal - manualDiscount);
+    const manualGst = Number(((manualTaxable * Number(manualForm.gst_percent || 0)) / 100).toFixed(2));
+    const manualTotal = Number((manualTaxable + manualGst).toFixed(2));
+    const manualPaid = Math.min(Math.max(0, Number(manualForm.paid_amount || 0)), manualTotal);
+    const manualPending = Number(Math.max(0, manualTotal - manualPaid).toFixed(2));
+
+    const handleCreateManualOrder = async (e) => {
+        e.preventDefault();
+        const validItems = manualForm.items
+            .filter((it) => it.name.trim() && Number(it.qty) > 0 && Number(it.rate) >= 0)
+            .map((it) => ({
+                product_id: it.product_id || null,
+                name: it.name.trim(),
+                quantity: Number(it.qty),
+                unit_price: Number(it.rate),
+                total_price: Number((Number(it.qty) * Number(it.rate)).toFixed(2)),
+            }));
+        if (!validItems.length) {
+            toast({ title: "Add at least one line item", variant: "destructive" });
+            return;
+        }
+        setManualSaving(true);
+        try {
+            const order_number = `ORD-${Date.now().toString().slice(-6)}`;
+            const payment_status = manualPaid >= manualTotal && manualTotal > 0 ? "PAID" : manualPaid > 0 ? "PARTIAL" : "PENDING";
+            const status = manualForm.order_status || "PLACED";
+            const created = await api.entities.Order.create({
+                order_number,
+                customer_name: manualForm.customer_name.trim(),
+                customer_phone: manualForm.customer_phone.trim(),
+                customer_email: manualForm.customer_email.trim() || null,
+                shipping_address: manualForm.shipping_address.trim() || null,
+                items: validItems,
+                total_amount: manualTotal,
+                paid_amount: manualPaid,
+                pending_amount: manualPending,
+                payment_status,
+                order_status: status,
+                status,
+                notes: manualForm.notes.trim() || `Manual bill (GST ${manualForm.gst_percent}%, Discount ₹${manualDiscount})`,
+                status_history: [
+                    {
+                        status: "APPROVED",
+                        timestamp: new Date().toISOString(),
+                        note: "Manual order created & billed by Admin",
+                    },
+                    {
+                        status,
+                        timestamp: new Date().toISOString(),
+                        note: `Initial stage: ${status}`,
+                    },
+                ],
+            });
+            if (manualPaid > 0) {
+                await api.entities.Payment.create({
+                    payment_number: `PAY-${Date.now().toString().slice(-6)}`,
+                    order_id: created?.id || null,
+                    order_number,
+                    customer_name: manualForm.customer_name.trim(),
+                    amount: manualPaid,
+                    method: manualForm.payment_method,
+                    payment_method: manualForm.payment_method,
+                    transaction_ref: manualForm.transaction_ref.trim() || null,
+                    status: "SUCCESS",
+                    notes: `Manual billing payment for ${order_number}`,
+                }).catch((err) => console.warn("Payment log warning:", err));
+            }
+            toast({ title: "Manual Order Created!", description: `${order_number} · Total ${formatINR(manualTotal)}` });
+            setShowManual(false);
+            resetManualForm();
+            await load();
+        } catch (err) {
+            toast({ title: "Failed to create order", description: err.message, variant: "destructive" });
+        } finally {
+            setManualSaving(false);
+        }
+    };
 
     const load = async () => {
         setLoading(true);
@@ -33,6 +148,7 @@ export default function AdminOrders() {
 
     useEffect(() => {
         load();
+        api.entities.Product.list("-updated_date", 2000).then((p) => setCatalogProducts(Array.isArray(p) ? p : [])).catch(() => {});
     }, []);
 
     const filtered = orders.filter((o) => {
@@ -128,6 +244,12 @@ export default function AdminOrders() {
                         )}
                     </p>
                 </div>
+                <button
+                    onClick={() => { resetManualForm(); setShowManual(true); }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rk-red text-white px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90 transition"
+                >
+                    <Plus className="h-4 w-4" /> Manual Order / Bill
+                </button>
             </div>
 
             {/* Filters */}
@@ -442,6 +564,160 @@ export default function AdminOrders() {
                             )}
                         </div>
                     </div>
+                </div>
+            )}
+
+            {showManual && (
+                <div className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4">
+                    <form onSubmit={handleCreateManualOrder} className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+                        <div className="flex items-center justify-between border-b pb-3">
+                            <div>
+                                <h2 className="font-heading font-bold text-lg">Add Manual Order / Bill</h2>
+                                <p className="text-xs text-ink-soft">Create walk-in or phone orders with GST breakup and payment entry.</p>
+                            </div>
+                            <button type="button" onClick={() => setShowManual(false)} className="p-1 rounded hover:bg-muted"><X className="h-5 w-5" /></button>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                            <div><label className="text-xs font-semibold text-ink-soft">Customer Name *</label><input className="rk-input mt-1" required value={manualForm.customer_name} onChange={(e) => setManualForm({ ...manualForm, customer_name: e.target.value })} /></div>
+                            <div><label className="text-xs font-semibold text-ink-soft">Phone *</label><input className="rk-input mt-1" required value={manualForm.customer_phone} onChange={(e) => setManualForm({ ...manualForm, customer_phone: e.target.value })} /></div>
+                            <div><label className="text-xs font-semibold text-ink-soft">Email (Optional)</label><input type="email" className="rk-input mt-1" value={manualForm.customer_email} onChange={(e) => setManualForm({ ...manualForm, customer_email: e.target.value })} /></div>
+                            <div>
+                                <label className="text-xs font-semibold text-ink-soft">Initial Status</label>
+                                <select className="rk-input mt-1" value={manualForm.order_status} onChange={(e) => setManualForm({ ...manualForm, order_status: e.target.value })}>
+                                    {ORDER_STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
+                                </select>
+                            </div>
+                            <div className="sm:col-span-2"><label className="text-xs font-semibold text-ink-soft">Delivery / Billing Address</label><input className="rk-input mt-1" value={manualForm.shipping_address} onChange={(e) => setManualForm({ ...manualForm, shipping_address: e.target.value })} /></div>
+                        </div>
+
+                        <div className="space-y-2 border-t pt-4">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Bill Line Items</h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setManualForm((f) => ({ ...f, items: [...f.items, { product_id: "", name: "", qty: 1, rate: "" }] }))}
+                                    className="text-xs font-semibold text-rk-red hover:underline"
+                                >
+                                    + Add Item
+                                </button>
+                            </div>
+                            {manualForm.items.map((it, idx) => (
+                                <div key={idx} className="grid sm:grid-cols-12 gap-2 items-center bg-muted/30 p-2.5 rounded-xl">
+                                    <select
+                                        className="rk-input text-xs sm:col-span-4"
+                                        value={it.product_id}
+                                        onChange={(e) => {
+                                            const pid = e.target.value;
+                                            const p = catalogProducts.find((x) => x.id === pid);
+                                            setManualForm((f) => {
+                                                const next = [...f.items];
+                                                next[idx] = p
+                                                    ? { ...next[idx], product_id: p.id, name: p.name, rate: p.starting_price || next[idx].rate }
+                                                    : { ...next[idx], product_id: "" };
+                                                return { ...f, items: next };
+                                            });
+                                        }}
+                                    >
+                                        <option value="">Custom Item / Pick Product</option>
+                                        {catalogProducts.map((p) => (
+                                            <option key={p.id} value={p.id}>{p.name}</option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        className="rk-input text-xs sm:col-span-3"
+                                        required
+                                        placeholder="Item name *"
+                                        value={it.name}
+                                        onChange={(e) => setManualForm((f) => {
+                                            const next = [...f.items];
+                                            next[idx] = { ...next[idx], name: e.target.value };
+                                            return { ...f, items: next };
+                                        })}
+                                    />
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        className="rk-input text-xs sm:col-span-2"
+                                        placeholder="Qty"
+                                        value={it.qty}
+                                        onChange={(e) => setManualForm((f) => {
+                                            const next = [...f.items];
+                                            next[idx] = { ...next[idx], qty: e.target.value };
+                                            return { ...f, items: next };
+                                        })}
+                                    />
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        className="rk-input text-xs sm:col-span-2"
+                                        required
+                                        placeholder="Rate ₹"
+                                        value={it.rate}
+                                        onChange={(e) => setManualForm((f) => {
+                                            const next = [...f.items];
+                                            next[idx] = { ...next[idx], rate: e.target.value };
+                                            return { ...f, items: next };
+                                        })}
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={manualForm.items.length === 1}
+                                        onClick={() => setManualForm((f) => ({ ...f, items: f.items.filter((_, i) => i !== idx) }))}
+                                        className="p-2 text-red-500 hover:bg-red-50 rounded disabled:opacity-30 sm:col-span-1 flex justify-center"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4 border-t pt-4">
+                            <div className="space-y-3 text-sm">
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div><label className="text-xs font-semibold text-ink-soft">Discount (₹)</label><input type="number" min={0} className="rk-input mt-1" value={manualForm.discount} onChange={(e) => setManualForm({ ...manualForm, discount: e.target.value })} /></div>
+                                    <div>
+                                        <label className="text-xs font-semibold text-ink-soft">GST %</label>
+                                        <select className="rk-input mt-1" value={manualForm.gst_percent} onChange={(e) => setManualForm({ ...manualForm, gst_percent: Number(e.target.value) })}>
+                                            {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>{g}% GST</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div><label className="text-xs font-semibold text-ink-soft">Amount Paid (₹)</label><input type="number" min={0} step="0.01" className="rk-input mt-1" value={manualForm.paid_amount} onChange={(e) => setManualForm({ ...manualForm, paid_amount: e.target.value })} /></div>
+                                    <div>
+                                        <label className="text-xs font-semibold text-ink-soft">Payment Mode</label>
+                                        <select className="rk-input mt-1" value={manualForm.payment_method} onChange={(e) => setManualForm({ ...manualForm, payment_method: e.target.value })}>
+                                            <option value="CASH">Cash</option>
+                                            <option value="UPI">UPI</option>
+                                            <option value="BANK_TRANSFER">Bank Transfer</option>
+                                            <option value="CHEQUE">Cheque</option>
+                                            <option value="CARD">Card</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <input className="rk-input text-xs" placeholder="UTR / Transaction Ref (optional)" value={manualForm.transaction_ref} onChange={(e) => setManualForm({ ...manualForm, transaction_ref: e.target.value })} />
+                                <input className="rk-input text-xs" placeholder="Billing notes (optional)" value={manualForm.notes} onChange={(e) => setManualForm({ ...manualForm, notes: e.target.value })} />
+                            </div>
+                            <div className="rounded-xl bg-muted/40 p-4 text-sm space-y-2 h-fit">
+                                <div className="flex justify-between"><span>Subtotal</span><strong>{formatINR(manualSubtotal)}</strong></div>
+                                <div className="flex justify-between text-ink-soft"><span>Discount</span><span>- {formatINR(manualDiscount)}</span></div>
+                                <div className="flex justify-between text-ink-soft"><span>GST ({manualForm.gst_percent}%)</span><span>+ {formatINR(manualGst)}</span></div>
+                                <div className="flex justify-between text-base font-extrabold border-t border-black/10 pt-2"><span>Grand Total</span><span>{formatINR(manualTotal)}</span></div>
+                                <div className="flex justify-between text-emerald-700"><span>Paid Now</span><strong>{formatINR(manualPaid)}</strong></div>
+                                <div className="flex justify-between text-red-600"><span>Balance Due</span><strong>{formatINR(manualPending)}</strong></div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-2 border-t">
+                            <button type="button" onClick={() => setShowManual(false)} className="px-4 py-2 border rounded-lg text-sm font-semibold">Cancel</button>
+                            <button type="submit" disabled={manualSaving} className="inline-flex items-center gap-2 px-5 py-2 bg-rk-red text-white rounded-lg text-sm font-semibold disabled:opacity-50">
+                                {manualSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                                Save Manual Order
+                            </button>
+                        </div>
+                    </form>
                 </div>
             )}
         </div>

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { adminVendorApi } from '@/api/adminVendorApi';
+import { api } from '@/api/apiClient';
 import { Plus, Trash2, Download, Loader2, Pencil, X } from 'lucide-react';
 
 const EMPTY_FORM = {
+  product_id: '',
   category_name: 'Business Stationery',
   sub_category_name: '',
   product_name: '',
@@ -22,6 +24,7 @@ const EMPTY_FORM = {
 
 export default function AdminVendorRates() {
   const [rates, setRates] = useState([]);
+  const [catalogProducts, setCatalogProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -30,7 +33,14 @@ export default function AdminVendorRates() {
 
   const load = async () => {
     setLoading(true);
-    try { setRates(await adminVendorApi.listRates()); } finally { setLoading(false); }
+    try {
+      const [rateList, prods] = await Promise.all([
+        adminVendorApi.listRates(),
+        api.entities.Product.list('-updated_date', 2000).catch(() => []),
+      ]);
+      setRates(rateList || []);
+      setCatalogProducts(Array.isArray(prods) ? prods : []);
+    } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
 
@@ -43,6 +53,7 @@ export default function AdminVendorRates() {
   const openEdit = (r) => {
     setEditingId(r.id);
     setForm({
+      product_id: r.product_id || '',
       category_name: r.category_name || '',
       sub_category_name: r.sub_category_name || '',
       product_name: r.product_name || '',
@@ -205,7 +216,42 @@ export default function AdminVendorRates() {
           <div className="grid sm:grid-cols-3 gap-3">
             <div><label className="text-xs font-semibold text-ink-soft">Category *</label><input className="rk-input mt-1" required value={form.category_name} onChange={(e) => setForm({ ...form, category_name: e.target.value })} /></div>
             <div><label className="text-xs font-semibold text-ink-soft">Sub-category</label><input className="rk-input mt-1" value={form.sub_category_name} onChange={(e) => setForm({ ...form, sub_category_name: e.target.value })} /></div>
-            <div><label className="text-xs font-semibold text-ink-soft">Product Name *</label><input className="rk-input mt-1" required value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} /></div>
+            <div>
+              <label className="text-xs font-semibold text-ink-soft">Select Product from Catalogue *</label>
+              <select
+                className="rk-input mt-1"
+                value={form.product_id || ''}
+                onChange={(e) => {
+                  const pid = e.target.value;
+                  const match = catalogProducts.find((p) => p.id === pid);
+                  if (match) {
+                    setForm((f) => ({
+                      ...f,
+                      product_id: match.id,
+                      product_name: match.name,
+                      category_name: match.category ? match.category.replace(/_/g, ' ') : f.category_name,
+                      moq: match.moq || f.moq,
+                    }));
+                  } else {
+                    setForm((f) => ({ ...f, product_id: '', product_name: '' }));
+                  }
+                }}
+              >
+                <option value="">-- Choose an existing product ({catalogProducts.length}) --</option>
+                {catalogProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.sku ? ` (${p.sku})` : ''} — {(p.category || '').replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+              <input
+                className="rk-input mt-1.5 text-xs"
+                required
+                placeholder="Or type custom product name"
+                value={form.product_name}
+                onChange={(e) => setForm({ ...form, product_name: e.target.value })}
+              />
+            </div>
             <div><label className="text-xs font-semibold text-ink-soft">Variant</label><input className="rk-input mt-1" value={form.variant} onChange={(e) => setForm({ ...form, variant: e.target.value })} /></div>
             <div><label className="text-xs font-semibold text-ink-soft">Size</label><input className="rk-input mt-1" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} /></div>
             <div><label className="text-xs font-semibold text-ink-soft">Paper / GSM</label><input className="rk-input mt-1" placeholder="e.g. 300 GSM Art Card" value={form.gsm} onChange={(e) => setForm({ ...form, gsm: e.target.value })} /></div>

@@ -17,7 +17,7 @@ export default function AdminPortfolio() {
             { key: "category", label: "Category", type: "select", options: CATS, required: true },
             { key: "client", label: "Client" },
             { key: "date", label: "Date", type: "text" },
-            { key: "image_url", label: "Image URL", required: true },
+            { key: "image_url", label: "Upload Image", type: "image", required: true },
             { key: "description", label: "Description", type: "textarea" },
         ],
         defaults: { category: "PRINTING" },

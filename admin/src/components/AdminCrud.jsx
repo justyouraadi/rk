@@ -1,27 +1,52 @@
 import React, { useState, useEffect } from "react";
 import { api } from "@/api/apiClient";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, Plus, X, Trash2, Pencil, Loader2 } from "lucide-react";
+import { Search, Plus, X, Trash2, Pencil, Loader2, UploadCloud } from "lucide-react";
 
 /**
  * Generic admin CRUD list+form.
  * config: { entity, title, subtitle, columns:[{key,label,render?}], formFields:[{key,label,type,options?,required?}], defaults }
  */
 export default function AdminCrud({ config }) {
-    const { entity, title, subtitle, columns, formFields, defaults = {} } = config;
+    const { entity, title, subtitle, columns, formFields, defaults = {}, filters = [] } = config;
     const { toast } = useToast();
     const [items, setItems] = useState([]);
     const [q, setQ] = useState("");
+    const [activeFilters, setActiveFilters] = useState({});
     const [showForm, setShowForm] = useState(false);
     const [edit, setEdit] = useState(null);
     const [form, setForm] = useState(defaults);
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [uploadingKey, setUploadingKey] = useState(null);
+
+    const handleImageUpload = async (fieldKey, file) => {
+        if (!file) return;
+        setUploadingKey(fieldKey);
+        try {
+            const { file_url } = await api.integrations.Core.UploadPublicFile({ file });
+            if (file_url) set(fieldKey, file_url);
+            toast({ title: "Image uploaded" });
+        } catch (e) {
+            toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+        } finally {
+            setUploadingKey(null);
+        }
+    };
 
     const load = async () => { setLoading(true); try { setItems(await api.entities[entity].list("-created_date", 200)); } catch (e) { } setLoading(false); };
     useEffect(() => { load(); }, []);
 
-    const filtered = items.filter(it => !q || JSON.stringify(it).toLowerCase().includes(q.toLowerCase()));
+    const filtered = items.filter(it => {
+        if (q && !JSON.stringify(it).toLowerCase().includes(q.toLowerCase())) return false;
+        for (const f of filters) {
+            const val = activeFilters[f.key];
+            if (!val) continue;
+            const opt = f.options.find(o => o.value === val);
+            if (opt?.predicate && !opt.predicate(it)) return false;
+        }
+        return true;
+    });
 
     const openNew = () => { setEdit(null); setForm(defaults); setShowForm(true); };
     const openEdit = (it) => { setEdit(it); setForm({ ...defaults, ...it }); setShowForm(true); };
@@ -52,7 +77,20 @@ export default function AdminCrud({ config }) {
                 <button onClick={openNew} className="inline-flex items-center gap-1.5 rounded-lg bg-rk-red text-white px-4 py-2 text-sm font-semibold"><Plus className="h-4 w-4" /> Add New</button>
             </div>
 
-            <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-soft pointer-events-none" /><input className="rk-input pl-10 max-w-sm" placeholder="Search..." value={q} onChange={e => setQ(e.target.value)} /></div>
+            <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[200px] max-w-sm"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-soft pointer-events-none" /><input className="rk-input pl-10" placeholder="Search..." value={q} onChange={e => setQ(e.target.value)} /></div>
+                {filters.map(f => (
+                    <select
+                        key={f.key}
+                        className="rk-input max-w-[220px]"
+                        value={activeFilters[f.key] || ""}
+                        onChange={e => setActiveFilters(prev => ({ ...prev, [f.key]: e.target.value }))}
+                    >
+                        <option value="">{f.label}</option>
+                        {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                ))}
+            </div>
 
             <div className="rounded-2xl bg-white border border-black/8 overflow-hidden">
                 {loading ? <p className="p-8 text-center text-ink-soft">Loading...</p> : filtered.length === 0 ? <p className="p-8 text-center text-ink-soft">No records found.</p> : (
@@ -96,6 +134,42 @@ export default function AdminCrud({ config }) {
                                         <textarea className="rk-input min-h-[100px]" value={form[f.key] || ""} onChange={e => set(f.key, e.target.value)} />
                                     ) : f.type === "boolean" ? (
                                         <label className="flex items-center gap-2"><input type="checkbox" checked={!!form[f.key]} onChange={e => set(f.key, e.target.checked)} /> <span className="text-sm">Yes</span></label>
+                                    ) : f.type === "image" ? (
+                                        <div className="space-y-2">
+                                            {form[f.key] && (
+                                                <div className="relative rounded-xl overflow-hidden border border-black/10 bg-muted/30">
+                                                    <img src={form[f.key]} alt={f.label} className="w-full h-40 object-cover" />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => set(f.key, "")}
+                                                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/90 text-red-600 shadow hover:bg-white"
+                                                        title="Remove image"
+                                                    >
+                                                        <X className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            )}
+                                            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-black/15 bg-muted/30 px-4 py-5 text-center cursor-pointer hover:border-rk-red/50 transition">
+                                                {uploadingKey === f.key ? (
+                                                    <Loader2 className="h-5 w-5 animate-spin text-rk-red" />
+                                                ) : (
+                                                    <UploadCloud className="h-5 w-5 text-ink-soft" />
+                                                )}
+                                                <span className="text-xs font-semibold text-ink-soft">
+                                                    {uploadingKey === f.key ? "Uploading..." : (form[f.key] ? "Replace Image" : "Click to Upload Image")}
+                                                </span>
+                                                <span className="text-[11px] text-ink-soft/70">JPG, PNG, WEBP</span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    className="hidden"
+                                                    onChange={e => {
+                                                        handleImageUpload(f.key, e.target.files?.[0]);
+                                                        e.target.value = "";
+                                                    }}
+                                                />
+                                            </label>
+                                        </div>
                                     ) : (
                                         <input type={f.type === "number" ? "number" : "text"} className="rk-input" value={form[f.key] || ""} onChange={e => set(f.key, f.type === "number" ? +e.target.value : e.target.value)} />
                                     )}

@@ -11,6 +11,7 @@ import OrderService from "./order.service.js";
 import PaymentService from "./payment.service.js";
 import CustomerService from "./customer.service.js";
 import ReviewService from "./review.service.js";
+import BlogService from "./blog.service.js";
 import MediaService from "./media.service.js";
 import NotificationService from "./notification.service.js";
 import ImportJobService from "./import-job.service.js";
@@ -36,6 +37,7 @@ export {
   PaymentService,
   CustomerService,
   ReviewService,
+  BlogService,
   MediaService,
   NotificationService,
   ImportJobService,

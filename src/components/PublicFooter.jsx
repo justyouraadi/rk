@@ -32,6 +32,7 @@ export default function PublicFooter() {
                             <li><Link to="/products" className="hover:text-white">Products</Link></li>
                             <li><Link to="/portfolio" className="hover:text-white">Portfolio</Link></li>
                             <li><Link to="/offers" className="hover:text-white">Offers</Link></li>
+                            <li><Link to="/blog" className="hover:text-white">Blog</Link></li>
                         </ul>
                     </div>
 

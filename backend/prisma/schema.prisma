@@ -447,6 +447,24 @@ model Review {
   @@map("reviews")
 }
 
+model BlogPost {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  category        String?  @default("Printing Tips")
+  author          String?  @default("RK Printers")
+  featured_image  String?  @db.Text
+  content         String   @db.Text
+  seo_title       String?
+  seo_description String?  @db.Text
+  publish_date    String?
+  is_published    Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("blog_posts")
+}
+
 model Offer {
   id             String   @id @default(cuid())
   title          String
@@ -661,6 +679,12 @@ model Vendor {
   phone                   String       @unique
   password                String
   gst_number              String?
+  pan_number              String?
+  aadhaar_number          String?
+  kyc_doc_type            String?
+  kyc_doc_url             String?      @db.Text
+  kyc_status              String       @default("PENDING")
+  kyc_notes               String?      @db.Text
   address                 String?      @db.Text
   city                    String?
   state                   String?

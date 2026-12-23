@@ -34,6 +34,7 @@ export const adminVendorApi = {
     return req(`/vendors${q ? `?${q}` : ''}`);
   },
   getVendor: (id) => req(`/vendors/${id}`),
+  createVendor: (data) => req('/vendors', { method: 'POST', body: JSON.stringify(data) }),
   updateVendor: (id, data) => req(`/vendors/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Rates

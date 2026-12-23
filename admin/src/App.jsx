@@ -8,6 +8,8 @@ import ScrollToTop from '@/components/ScrollToTop';
 
 // Layout & Auth
 import AdminLayout from '@/components/AdminLayout';
+import RequirePermission from '@/components/RequirePermission';
+import AdminTeamRoles from '@/pages/admin/AdminTeamRoles';
 import Login from '@/pages/Login';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
@@ -57,35 +59,36 @@ export default function App() {
 
                         {/* Admin routes with /admin prefix */}
                         <Route path="/admin" element={<AdminLayout />}>
-                            <Route index element={<AdminDashboard />} />
-                            <Route path="leads" element={<AdminLeads />} />
-                            <Route path="customers" element={<AdminCustomers />} />
-                            <Route path="quotations" element={<AdminQuotations />} />
-                            <Route path="orders" element={<AdminOrders />} />
-                            <Route path="catalogue" element={<AdminCatalogue />} />
-                            <Route path="industries" element={<AdminIndustries />} />
-                            <Route path="categories" element={<AdminCategories />} />
-                            <Route path="products" element={<AdminProducts />} />
-                            <Route path="services" element={<AdminServices />} />
-                            <Route path="bulk-import" element={<AdminBulkImport />} />
-                            <Route path="bulk-images" element={<AdminBulkImages />} />
-                            <Route path="media-library" element={<AdminMediaLibrary />} />
-                            <Route path="import-history" element={<AdminImportHistory />} />
-                            <Route path="inventory" element={<AdminInventory />} />
-                            <Route path="payments" element={<AdminPayments />} />
-                            <Route path="delivery" element={<AdminDelivery />} />
-                            <Route path="portfolio" element={<AdminPortfolio />} />
-                            <Route path="reviews" element={<AdminReviews />} />
-                            <Route path="offers" element={<AdminOffers />} />
-                            <Route path="blog" element={<AdminBlog />} />
-                            <Route path="settings" element={<AdminSettings />} />
-                            <Route path="vendors" element={<AdminVendors />} />
-                            <Route path="vendor-rates" element={<AdminVendorRates />} />
-                            <Route path="vendor-orders" element={<AdminVendorOrders />} />
-                            <Route path="vendor-wallet" element={<AdminVendorWallet />} />
-                            <Route path="vendor-complaints" element={<AdminVendorComplaints />} />
-                            <Route path="vendor-reports" element={<AdminVendorReports />} />
-                            <Route path="vendor-content" element={<AdminVendorContent />} />
+                            <Route index element={<RequirePermission module="overview"><AdminDashboard /></RequirePermission>} />
+                            <Route path="leads" element={<RequirePermission module="sales"><AdminLeads /></RequirePermission>} />
+                            <Route path="customers" element={<RequirePermission module="sales"><AdminCustomers /></RequirePermission>} />
+                            <Route path="quotations" element={<RequirePermission module="sales"><AdminQuotations /></RequirePermission>} />
+                            <Route path="orders" element={<RequirePermission module="sales"><AdminOrders /></RequirePermission>} />
+                            <Route path="catalogue" element={<RequirePermission module="catalogue"><AdminCatalogue /></RequirePermission>} />
+                            <Route path="industries" element={<RequirePermission module="catalogue"><AdminIndustries /></RequirePermission>} />
+                            <Route path="categories" element={<RequirePermission module="catalogue"><AdminCategories /></RequirePermission>} />
+                            <Route path="products" element={<RequirePermission module="catalogue"><AdminProducts /></RequirePermission>} />
+                            <Route path="services" element={<RequirePermission module="catalogue"><AdminServices /></RequirePermission>} />
+                            <Route path="bulk-import" element={<RequirePermission module="catalogue"><AdminBulkImport /></RequirePermission>} />
+                            <Route path="bulk-images" element={<RequirePermission module="catalogue"><AdminBulkImages /></RequirePermission>} />
+                            <Route path="media-library" element={<RequirePermission module="catalogue"><AdminMediaLibrary /></RequirePermission>} />
+                            <Route path="import-history" element={<RequirePermission module="catalogue"><AdminImportHistory /></RequirePermission>} />
+                            <Route path="inventory" element={<RequirePermission module="operations"><AdminInventory /></RequirePermission>} />
+                            <Route path="payments" element={<RequirePermission module="operations"><AdminPayments /></RequirePermission>} />
+                            <Route path="delivery" element={<RequirePermission module="operations"><AdminDelivery /></RequirePermission>} />
+                            <Route path="portfolio" element={<RequirePermission module="content"><AdminPortfolio /></RequirePermission>} />
+                            <Route path="reviews" element={<RequirePermission module="content"><AdminReviews /></RequirePermission>} />
+                            <Route path="offers" element={<RequirePermission module="content"><AdminOffers /></RequirePermission>} />
+                            <Route path="blog" element={<RequirePermission module="content"><AdminBlog /></RequirePermission>} />
+                            <Route path="team" element={<RequirePermission module="team"><AdminTeamRoles /></RequirePermission>} />
+                            <Route path="settings" element={<RequirePermission module="settings"><AdminSettings /></RequirePermission>} />
+                            <Route path="vendors" element={<RequirePermission module="vendors"><AdminVendors /></RequirePermission>} />
+                            <Route path="vendor-rates" element={<RequirePermission module="vendors"><AdminVendorRates /></RequirePermission>} />
+                            <Route path="vendor-orders" element={<RequirePermission module="vendors"><AdminVendorOrders /></RequirePermission>} />
+                            <Route path="vendor-wallet" element={<RequirePermission module="vendors"><AdminVendorWallet /></RequirePermission>} />
+                            <Route path="vendor-complaints" element={<RequirePermission module="vendors"><AdminVendorComplaints /></RequirePermission>} />
+                            <Route path="vendor-reports" element={<RequirePermission module="vendors"><AdminVendorReports /></RequirePermission>} />
+                            <Route path="vendor-content" element={<RequirePermission module="vendors"><AdminVendorContent /></RequirePermission>} />
                         </Route>
 
                         {/* Direct root redirect to /admin */}

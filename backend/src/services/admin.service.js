@@ -17,15 +17,20 @@ class AdminService {
       }
 
       const hashedPassword = await bcrypt.hash(params.password, 10);
+      const settingsObj = params.settings && typeof params.settings === "object" ? { ...params.settings } : {};
+      if (params.permissions !== undefined) settingsObj.permissions = params.permissions;
+      if (params.role_label !== undefined) settingsObj.role_label = params.role_label;
+
       const admin = await prisma.admin.create({
         data: {
           name: params.name,
-          email: params.email,
-          phone: params.phone,
+          email: params.email.trim().toLowerCase(),
+          phone: params.phone || null,
           password: hashedPassword,
-          role: params.role || "ADMIN",
+          role: params.role || "MEMBER",
+          status: params.status !== undefined ? Boolean(params.status) : true,
           profilePicture: params.profilePicture,
-          settings: params.settings || {},
+          settings: settingsObj,
         },
       });
 
@@ -244,11 +249,28 @@ class AdminService {
       if (data.name !== undefined) updateData.name = data.name;
       if (data.phone !== undefined) updateData.phone = data.phone;
       if (data.profilePicture !== undefined) updateData.profilePicture = data.profilePicture;
-      if (data.settings !== undefined) updateData.settings = data.settings;
-      if (data.whatsapp_settings !== undefined) {
-        const currentSettings = admin.settings && typeof admin.settings === "object" ? admin.settings : {};
-        updateData.settings = { ...currentSettings, whatsapp_settings: data.whatsapp_settings };
+      if (data.role !== undefined) updateData.role = data.role;
+      if (data.status !== undefined) updateData.status = Boolean(data.status);
+
+      const currentSettings = admin.settings && typeof admin.settings === "object" ? { ...admin.settings } : {};
+      let settingsChanged = false;
+      if (data.settings && typeof data.settings === "object") {
+        Object.assign(currentSettings, data.settings);
+        settingsChanged = true;
       }
+      if (data.whatsapp_settings !== undefined) {
+        currentSettings.whatsapp_settings = data.whatsapp_settings;
+        settingsChanged = true;
+      }
+      if (data.permissions !== undefined) {
+        currentSettings.permissions = data.permissions;
+        settingsChanged = true;
+      }
+      if (data.role_label !== undefined) {
+        currentSettings.role_label = data.role_label;
+        settingsChanged = true;
+      }
+      if (settingsChanged) updateData.settings = currentSettings;
 
       const updated = await prisma.admin.update({
         where: { id: adminId },
@@ -273,6 +295,23 @@ class AdminService {
       };
     } catch (error) {
       console.error("Error updating admin:", error);
+      handlePrismaError(error);
+    }
+  }
+
+  async deleteAdmin(adminId, actorId) {
+    try {
+      if (adminId === actorId) {
+        throw new AppError(["You cannot delete your own account"], StatusCodes.BAD_REQUEST);
+      }
+      const admin = await prisma.admin.findUnique({ where: { id: adminId } });
+      if (!admin) {
+        throw new AppError(["Admin not found"], StatusCodes.NOT_FOUND);
+      }
+      await prisma.admin.delete({ where: { id: adminId } });
+      return { deleted: true, id: adminId };
+    } catch (error) {
+      console.error("Error deleting admin:", error);
       handlePrismaError(error);
     }
   }

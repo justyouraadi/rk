@@ -282,15 +282,15 @@ export default function AdminProducts() {
             {showForm && (
                 <div className="fixed inset-0 z-50 flex justify-end">
                     <div className="absolute inset-0 bg-black/30" onClick={() => setShowForm(false)} />
-                    <div className="relative w-full max-w-2xl bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
-                        <div className="sticky top-0 bg-white border-b border-black/8 px-5 py-4 flex items-center justify-between z-10">
+                    <div className="relative w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden">
+                        <div className="shrink-0 bg-white border-b border-black/8 px-5 py-4 flex items-center justify-between z-10">
                             <h2 className="font-heading font-bold text-lg">{edit ? "Edit" : "Add"} Product</h2>
                             <button onClick={() => setShowForm(false)}><X className="h-5 w-5" /></button>
                         </div>
-                        <div className="flex border-b border-black/8 px-5 gap-1 overflow-x-auto no-scrollbar">
-                            {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`px-3 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition ${tab === t ? "border-rk-red text-rk-red" : "border-transparent text-ink-soft hover:text-ink"}`}>{t}</button>)}
+                        <div className="shrink-0 flex border-b border-black/8 px-5 gap-1 overflow-x-auto no-scrollbar bg-white z-10">
+                            {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`shrink-0 px-3 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition ${tab === t ? "border-rk-red text-rk-red" : "border-transparent text-ink-soft hover:text-ink"}`}>{t}</button>)}
                         </div>
-                        <div className="p-5 space-y-4 flex-1">
+                        <div className="p-5 space-y-4 flex-1 overflow-y-auto">
                             {tab === "Basic" && (
                                 <>
                                     <div className="grid grid-cols-2 gap-3">
@@ -406,7 +406,7 @@ export default function AdminProducts() {
                                 </>
                             )}
                         </div>
-                        <div className="sticky bottom-0 bg-white border-t border-black/8 p-4 flex gap-2">
+                        <div className="shrink-0 bg-white border-t border-black/8 p-4 flex gap-2">
                             <button onClick={() => setShowForm(false)} className="flex-1 rounded-lg border border-black/10 py-2.5 text-sm font-semibold">Cancel</button>
                             <button onClick={save} disabled={saving} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-rk-red text-white py-2.5 text-sm font-semibold disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{edit ? "Save Changes" : "Create Product"}</button>
                         </div>

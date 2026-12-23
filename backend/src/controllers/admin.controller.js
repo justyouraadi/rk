@@ -11,6 +11,9 @@ class AdminController {
         phone: req.body.phone,
         password: req.body.password,
         role: req.body.role,
+        status: req.body.status,
+        permissions: req.body.permissions,
+        role_label: req.body.role_label,
         profilePicture: req.body.profilePicture,
         settings: req.body.settings,
       });
@@ -134,6 +137,21 @@ class AdminController {
       return res.status(StatusCodes.OK).json(SuccessResponse);
     } catch (error) {
       ErrorResponse.message = "Failed to send test email";
+      ErrorResponse.error = error;
+      return res
+        .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
+        .json(ErrorResponse);
+    }
+  }
+
+  async deleteAdmin(req, res) {
+    try {
+      const response = await AdminService.deleteAdmin(req.params.id, req.admin?.id);
+      SuccessResponse.message = "Admin deleted successfully";
+      SuccessResponse.data = response;
+      return res.status(StatusCodes.OK).json(SuccessResponse);
+    } catch (error) {
+      ErrorResponse.message = "Failed to delete admin";
       ErrorResponse.error = error;
       return res
         .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)

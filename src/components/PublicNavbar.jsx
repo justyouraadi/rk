@@ -9,6 +9,7 @@ const NAV = [
     { label: "Products", path: "/products" },
     { label: "Portfolio", path: "/portfolio" },
     { label: "Offers", path: "/offers" },
+    { label: "Blog", path: "/blog" },
     { label: "About", path: "/about" },
     { label: "Contact", path: "/contact" },
 ];

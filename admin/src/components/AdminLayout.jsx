@@ -3,16 +3,17 @@ import { Link, Outlet, useLocation, useNavigate, Navigate } from "react-router-d
 import {
     LayoutDashboard, Users, FileText, ClipboardList, Package, Boxes,
     Wallet, Image, Star, Tag, FileEdit, Settings, Bell, LogOut, Menu, X, Search,
-    ShoppingCart, Truck, Palette, Factory, Layers, UploadCloud, History, Library, Loader2
+    ShoppingCart, Truck, Palette, Factory, Layers, UploadCloud, History, Library, Loader2, ShieldCheck
 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { hasPermission, getRoleDisplayLabel } from "@/lib/rbac";
 import { api } from "@/api/apiClient";
 import { BRAND } from "@/lib/brand";
 
 const NAV = [
-    { section: "Overview", items: [{ l: "Dashboard", p: "/admin", i: LayoutDashboard }] },
+    { section: "Overview", module: "overview", items: [{ l: "Dashboard", p: "/admin", i: LayoutDashboard, module: "overview" }] },
     {
-        section: "Sales", items: [
+        section: "Sales", module: "sales", items: [
             { l: "Leads", p: "/admin/leads", i: Users },
             { l: "Customers", p: "/admin/customers", i: FileText },
             { l: "Quotations", p: "/admin/quotations", i: ClipboardList },
@@ -20,7 +21,7 @@ const NAV = [
         ]
     },
     {
-        section: "Catalogue", items: [
+        section: "Catalogue", module: "catalogue", items: [
             { l: "Catalogue Hub", p: "/admin/catalogue", i: Library },
             { l: "Industries", p: "/admin/industries", i: Factory },
             { l: "Categories", p: "/admin/categories", i: Layers },
@@ -33,14 +34,14 @@ const NAV = [
         ]
     },
     {
-        section: "Operations", items: [
+        section: "Operations", module: "operations", items: [
             { l: "Inventory", p: "/admin/inventory", i: Boxes },
             { l: "Payments", p: "/admin/payments", i: Wallet },
             { l: "Delivery", p: "/admin/delivery", i: Truck },
         ]
     },
     {
-        section: "Content", items: [
+        section: "Content", module: "content", items: [
             { l: "Portfolio", p: "/admin/portfolio", i: Image },
             { l: "Reviews", p: "/admin/reviews", i: Star },
             { l: "Offers", p: "/admin/offers", i: Tag },
@@ -48,7 +49,7 @@ const NAV = [
         ]
     },
     {
-        section: "Vendor Hub", items: [
+        section: "Vendor Hub", module: "vendors", items: [
             { l: "Vendors", p: "/admin/vendors", i: Users },
             { l: "Vendor Rates", p: "/admin/vendor-rates", i: Tag },
             { l: "Vendor Orders", p: "/admin/vendor-orders", i: ShoppingCart },
@@ -58,7 +59,12 @@ const NAV = [
             { l: "Vendor Content", p: "/admin/vendor-content", i: Settings },
         ]
     },
-    { section: "System", items: [{ l: "Settings", p: "/admin/settings", i: Settings }] },
+    {
+        section: "System", items: [
+            { l: "Team & Roles", p: "/admin/team", i: ShieldCheck, module: "team" },
+            { l: "Settings", p: "/admin/settings", i: Settings, module: "settings" },
+        ]
+    },
 ];
 
 export default function AdminLayout() {
@@ -107,18 +113,22 @@ export default function AdminLayout() {
                     <button className="ml-auto lg:hidden" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
                 </div>
                 <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-5 [scrollbar-width:thin]">
-                    {NAV.map((g) => (
-                        <div key={g.section}>
-                            <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider text-ink-soft/60 uppercase">{g.section}</p>
-                            <div className="space-y-0.5">
-                                {g.items.map((it) => (
-                                    <Link key={it.p} to={it.p} onClick={() => setOpen(false)} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive(it.p) ? "bg-rk-red text-white" : "text-ink-soft hover:bg-muted hover:text-ink"}`}>
-                                        <it.i className="h-4 w-4" /> {it.l}
-                                    </Link>
-                                ))}
+                    {NAV.map((g) => {
+                        const visibleItems = g.items.filter((it) => hasPermission(user, it.module || g.module));
+                        if (visibleItems.length === 0) return null;
+                        return (
+                            <div key={g.section}>
+                                <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider text-ink-soft/60 uppercase">{g.section}</p>
+                                <div className="space-y-0.5">
+                                    {visibleItems.map((it) => (
+                                        <Link key={it.p} to={it.p} onClick={() => setOpen(false)} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive(it.p) ? "bg-rk-red text-white" : "text-ink-soft hover:bg-muted hover:text-ink"}`}>
+                                            <it.i className="h-4 w-4" /> {it.l}
+                                        </Link>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </nav>
                 <div className="p-3 border-t border-black/8 shrink-0">
                     <button onClick={handleLogout} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-muted w-full transition"><LogOut className="h-4 w-4" /> Logout</button>
@@ -167,7 +177,7 @@ export default function AdminLayout() {
                             </span>
                             <div className="hidden md:block text-left leading-tight">
                                 <p className="text-xs font-bold text-ink">{user?.name || user?.email?.split('@')[0] || 'Admin'}</p>
-                                <p className="text-[10px] text-ink-soft font-semibold">{user?.role || 'SUPER_ADMIN'}</p>
+                                <p className="text-[10px] text-rk-red font-semibold uppercase tracking-wide">{getRoleDisplayLabel(user)}</p>
                             </div>
                         </div>
                     </div>

@@ -113,11 +113,48 @@ class AuthMiddleware {
       return res.status(error.statusCode || StatusCodes.UNAUTHORIZED).json(ErrorResponse);
     }
   }
+
+  requireRole(...allowedRoles) {
+    return (req, res, next) => {
+      const role = req.admin?.role;
+      if (!role || !allowedRoles.includes(role)) {
+        return res.status(StatusCodes.FORBIDDEN).json({
+          ...ErrorResponse,
+          message: `Access denied. Required role: ${allowedRoles.join(" or ")}`,
+          error: { explanation: "Insufficient permissions for this action" },
+        });
+      }
+      next();
+    };
+  }
+
+  requirePermission(moduleKey) {
+    return (req, res, next) => {
+      const admin = req.admin;
+      if (!admin) {
+        return res.status(StatusCodes.UNAUTHORIZED).json({
+          ...ErrorResponse,
+          message: "Admin authentication required",
+        });
+      }
+      if (admin.role === "SUPER_ADMIN") return next();
+      if (admin.role === "ADMIN" && moduleKey !== "team") return next();
+      const perms = Array.isArray(admin.settings?.permissions) ? admin.settings.permissions : [];
+      if (perms.includes(moduleKey) || perms.includes("*")) return next();
+      return res.status(StatusCodes.FORBIDDEN).json({
+        ...ErrorResponse,
+        message: `Access denied. Missing '${moduleKey}' permission.`,
+        error: { explanation: "Contact your Super Admin to request access" },
+      });
+    };
+  }
 }
 
 const authMiddleware = new AuthMiddleware();
 export const authenticate = authMiddleware.authenticate.bind(authMiddleware);
 export const authenticateUser = authMiddleware.authenticate.bind(authMiddleware);
+export const requireRole = authMiddleware.requireRole.bind(authMiddleware);
+export const requirePermission = authMiddleware.requirePermission.bind(authMiddleware);
 export const authenticateAdmin = authMiddleware.authenticateAdmin.bind(authMiddleware);
 export const authenticateVendor = authMiddleware.authenticateVendor.bind(authMiddleware);
 export default authMiddleware;

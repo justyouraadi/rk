@@ -8,6 +8,7 @@ router.use(authenticateAdmin);
 
 // Vendors
 router.get("/vendors", AdminVendorController.listVendors);
+router.post("/vendors", AdminVendorController.createVendor);
 router.get("/vendors/:id", AdminVendorController.getVendor);
 router.put("/vendors/:id", AdminVendorController.updateVendor);
 

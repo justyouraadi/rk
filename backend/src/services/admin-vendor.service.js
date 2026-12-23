@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { StatusCodes } from "http-status-codes";
 import prisma from "../config/db.js";
 import { AppError } from "../utils/index.js";
@@ -61,9 +62,67 @@ class AdminVendorService {
     return sanitizeVendor(vendor);
   }
 
+  async createVendor(data) {
+    if (!data.business_name || !data.owner_name || !data.email || !data.phone || !data.password) {
+      throw new AppError("Business name, owner name, email, phone, and password are required", StatusCodes.BAD_REQUEST);
+    }
+    const existing = await prisma.vendor.findFirst({
+      where: { OR: [{ email: data.email.trim().toLowerCase() }, { phone: data.phone.trim() }] },
+    });
+    if (existing) {
+      throw new AppError("A vendor with this email or phone already exists", StatusCodes.CONFLICT);
+    }
+    const hashedPassword = await bcrypt.hash(String(data.password), 10);
+    const vendor_code = genCode("VND");
+    const wallet_balance = Number(data.wallet_balance || 0);
+    const vendor = await prisma.vendor.create({
+      data: {
+        vendor_code,
+        business_name: data.business_name.trim(),
+        owner_name: data.owner_name.trim(),
+        email: data.email.trim().toLowerCase(),
+        phone: data.phone.trim(),
+        password: hashedPassword,
+        gst_number: data.gst_number || null,
+        pan_number: data.pan_number || null,
+        aadhaar_number: data.aadhaar_number || null,
+        kyc_doc_type: data.kyc_doc_type || null,
+        kyc_doc_url: data.kyc_doc_url || null,
+        kyc_status: data.kyc_status || "PENDING",
+        kyc_notes: data.kyc_notes || null,
+        address: data.address || null,
+        city: data.city || null,
+        state: data.state || null,
+        pincode: data.pincode || null,
+        status: data.status || "ACTIVE",
+        tier: data.tier || "SILVER",
+        wallet_balance,
+        low_balance_threshold: Number(data.low_balance_threshold || 1000),
+      },
+    });
+    if (wallet_balance > 0) {
+      await prisma.walletTransaction.create({
+        data: {
+          tx_code: genCode("WTX"),
+          vendor_id: vendor.id,
+          type: "CREDIT",
+          amount: wallet_balance,
+          balance_before: 0,
+          balance_after: wallet_balance,
+          status: "SUCCESS",
+          reference_type: "ADMIN_ADJUST",
+          description: "Opening wallet balance credited by Admin",
+        },
+      });
+    }
+    return sanitizeVendor(vendor);
+  }
+
   async updateVendor(id, data) {
     const allowed = [
-      "business_name", "owner_name", "phone", "gst_number", "address", "city", "state",
+      "business_name", "owner_name", "phone", "gst_number",
+      "pan_number", "aadhaar_number", "kyc_doc_type", "kyc_doc_url", "kyc_status", "kyc_notes",
+      "address", "city", "state",
       "pincode", "status", "tier", "low_balance_threshold", "rejection_reason",
       "sms_credits", "shop_licence_expires_at",
     ];

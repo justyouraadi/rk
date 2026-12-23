@@ -16,7 +16,7 @@ export default function AdminBlog() {
             { key: "slug", label: "Slug" },
             { key: "category", label: "Category" },
             { key: "author", label: "Author" },
-            { key: "featured_image", label: "Featured Image URL" },
+            { key: "featured_image", label: "Featured Image", type: "image" },
             { key: "content", label: "Content", type: "textarea" },
             { key: "seo_title", label: "SEO Title" },
             { key: "seo_description", label: "SEO Description", type: "textarea" },

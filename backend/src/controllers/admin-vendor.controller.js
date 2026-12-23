@@ -20,6 +20,7 @@ function handle(fn, successStatus = StatusCodes.OK, successMsg = "Success") {
 export default {
   listVendors: handle((req) => AdminVendorService.listVendors(req.query)),
   getVendor: handle((req) => AdminVendorService.getVendor(req.params.id)),
+  createVendor: handle((req) => AdminVendorService.createVendor(req.body), StatusCodes.CREATED, "Vendor created successfully"),
   updateVendor: handle((req) => AdminVendorService.updateVendor(req.params.id, req.body)),
 
   listRates: handle((req) => AdminVendorService.listRates(req.query)),

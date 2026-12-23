@@ -11,6 +11,7 @@ import OrderController from "./order.controller.js";
 import PaymentController from "./payment.controller.js";
 import CustomerController from "./customer.controller.js";
 import ReviewController from "./review.controller.js";
+import BlogController from "./blog.controller.js";
 import MediaController from "./media.controller.js";
 import NotificationController from "./notification.controller.js";
 import ImportJobController from "./import-job.controller.js";
@@ -35,6 +36,7 @@ export {
   PaymentController,
   CustomerController,
   ReviewController,
+  BlogController,
   MediaController,
   NotificationController,
   ImportJobController,
